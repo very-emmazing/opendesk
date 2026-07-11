@@ -31,7 +31,10 @@ dependency "cluster" {
   # state still succeeds instead of failing on unresolvable dependency outputs.
   # During a normal teardown the cluster still exists (reverse dependency
   # order), so real outputs — not mocks — are used.
-  mock_outputs_allowed_terraform_commands = ["validate", "plan", "init", "fmt", "destroy"]
+  # "providers" lets `terragrunt run -- providers lock` generate the lock file
+  # without an applied cluster (it only needs the provider list, not real
+  # dependency outputs).
+  mock_outputs_allowed_terraform_commands = ["validate", "plan", "init", "fmt", "destroy", "providers"]
   mock_outputs = {
     kube_host = "https://127.0.0.1:6443"
     # kube_hetzner returns base64decode(kubeconfig cert data), so mock values

@@ -14,7 +14,10 @@ backend.tf
 
 # ── OpenTofu / Terraform working dirs ─────────────────────────────────────────
 .terraform/
-.terraform.lock.hcl
+# NOTE: .terraform.lock.hcl (the dependency lock file) is intentionally NOT
+# ignored — it is committed per unit (live/cluster, live/platform) so provider
+# versions and checksums are pinned reproducibly. See "Provider lock files" in
+# the README for how to (re)generate it.
 
 # ── Secrets / mise local config ───────────────────────────────────────────────
 # Real secrets live in .mise.local.toml (TF_VAR_* entries); the .example IS committed.
