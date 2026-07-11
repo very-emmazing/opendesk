@@ -1,15 +1,32 @@
 # ═════════════════════════════════════════════════════════════════════════════
 # k3s cluster on Hetzner Cloud
-# Module: kube-hetzner/kube-hetzner/hcloud  v2.20.0
+# Module: kube-hetzner/kube-hetzner/hcloud  v3.0.0
+#
+# v3 upgrade notes (vs v2.20.0):
+#   - initial_k3s_channel        → k3s_channel
+#   - automatically_upgrade_k3s  → automatically_upgrade_kubernetes
+#   - enabled_architectures is NEW and defaults to ["x86", "arm"]; we pin it to
+#     ["x86"] so the module never looks for an ARM MicroOS snapshot (our Packer
+#     build produces x86 only) and never provisions ARM nodes (openDesk is
+#     x86-only).
+#   - v3 requires the hcloud provider >= 1.62.0 (see versions.tf).
+# Our simple nodepools (name/server_type/location/labels/taints/count) are
+# unchanged by the v3 nodepool-contract rewrite: we don't use the inverted
+# public-IP / CSI / network flags that flip meaning in v3.
 # ═════════════════════════════════════════════════════════════════════════════
 
 module "kube_hetzner" {
   source  = "kube-hetzner/kube-hetzner/hcloud"
-  version = "2.20.0"
+  version = "3.0.0"
 
   providers = {
     hcloud = hcloud
   }
+
+  # x86 only — openDesk ships x86-only images; our Packer snapshot is x86.
+  # Without this, v3's default (["x86", "arm"]) makes the module also require
+  # an ARM MicroOS snapshot.
+  enabled_architectures = ["x86"]
 
   hcloud_token = var.hcloud_token
 
@@ -40,6 +57,10 @@ module "kube_hetzner" {
       labels      = []
       taints      = []
       count       = 1
+      # v3 defaults a FRESH nodepool's OS to leapmicro (locals.tf:
+      # *_nodepool_default_os). Pin microos to match the MicroOS snapshot our
+      # Packer build produces (scripts/ensure-microos-snapshot.sh).
+      os = "microos"
     }
   ]
 
@@ -56,6 +77,8 @@ module "kube_hetzner" {
       labels      = []
       taints      = []
       count       = var.agent_count # default: 3
+      # v3 defaults a FRESH nodepool's OS to leapmicro; pin microos (see above).
+      os = "microos"
     }
   ]
 
@@ -101,11 +124,11 @@ module "kube_hetzner" {
   hetzner_csi_version = "v2.21.2" # hcloud CSI block-storage driver
   kured_version       = "1.22.1"  # Kubernetes reboot daemon (no "v" prefix!)
 
-  # Pin the k3s minor channel (module default at v2.20.0, made explicit) so a
-  # module upgrade cannot silently change the cluster version. kubectl in
-  # .mise.toml is pinned within one minor of this to respect the version skew
-  # policy.
-  initial_k3s_channel = "v1.33"
+  # Pin the k3s minor channel explicitly so a module upgrade cannot silently
+  # change the cluster version. kubectl in .mise.toml is pinned within one minor
+  # of this to respect the version skew policy.
+  # (v3 rename: this input was initial_k3s_channel in v2.)
+  k3s_channel = "v1.33"
 
   # cert-manager: the platform module hard-depends on it (Cloudflare token
   # Secret + letsencrypt-dns ClusterIssuer live in its namespace), so enable it
@@ -126,8 +149,9 @@ module "kube_hetzner" {
   # ── Automatic upgrades ─────────────────────────────────────────────────────
   # Off by default for an ephemeral eval so a node never reboots mid-demo.
   # Flip var.enable_automatic_upgrades to true for long-lived clusters.
-  automatically_upgrade_k3s = var.enable_automatic_upgrades
-  automatically_upgrade_os  = var.enable_automatic_upgrades
+  # (v3 rename: automatically_upgrade_k3s → automatically_upgrade_kubernetes.)
+  automatically_upgrade_kubernetes = var.enable_automatic_upgrades
+  automatically_upgrade_os         = var.enable_automatic_upgrades
 }
 
 # ── Kubeconfig file ───────────────────────────────────────────────────────────

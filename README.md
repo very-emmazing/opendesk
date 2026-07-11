@@ -13,7 +13,7 @@ The stack is built with **OpenTofu** (not Terraform), orchestrated by
 |---|---|
 | MicroOS node snapshot | `packer/` — built automatically when missing (before-apply hook) |
 | Hetzner nodes, network, firewall | `modules/cluster` (`hcloud` provider) |
-| k3s cluster + cert-manager | `modules/cluster` → `kube-hetzner/kube-hetzner/hcloud` v2.20.0 |
+| k3s cluster + cert-manager | `modules/cluster` → `kube-hetzner/kube-hetzner/hcloud` v3.0.0 |
 | Hetzner Load Balancer (ingress) | `modules/cluster` (`hcloud_load_balancer`) |
 | haproxy-ingress (Deployment, LB Service) | `modules/platform` (`helm_release`) |
 | ClusterIssuer `letsencrypt-dns` + CF token Secret | `modules/platform` (`kubectl_manifest` + `kubernetes_secret_v1`) |
