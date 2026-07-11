@@ -10,8 +10,10 @@ output "ingress_lb_ipv4" {
 
 output "dns_records" {
   description = "Cloudflare A records created for the openDesk base domain."
+  # The v5 cloudflare_dns_record resource no longer exposes a `hostname`
+  # attribute; the record `name` is the full FQDN (see dns.tf).
   value = [
-    cloudflare_record.apex.hostname,
-    cloudflare_record.wildcard.hostname,
+    cloudflare_dns_record.apex.name,
+    cloudflare_dns_record.wildcard.name,
   ]
 }

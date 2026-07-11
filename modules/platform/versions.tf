@@ -14,12 +14,13 @@ terraform {
   required_version = ">= 1.10.1"
 
   required_providers {
-    # Pinned to v4.x — Cloudflare v5 renamed cloudflare_record to
-    # cloudflare_dns_record, a breaking change we defer until the provider v5
-    # migration tooling (tf-migrate) matures.
+    # Cloudflare provider v5. v5 renamed cloudflare_record to
+    # cloudflare_dns_record (see modules/platform/dns.tf). For simple A records
+    # the attributes (content / ttl / proxied) are unchanged; the record name
+    # is written as a full FQDN to avoid any zone-append ambiguity.
     cloudflare = {
       source  = "cloudflare/cloudflare"
-      version = "~> 4.0"
+      version = "~> 5.0"
     }
 
     helm = {
