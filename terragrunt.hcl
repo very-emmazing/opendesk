@@ -10,7 +10,7 @@
 # as TF_VAR_* environment variables and flow through automatically:
 #   TF_VAR_hcloud_token, TF_VAR_cloudflare_api_token,
 #   TF_VAR_cloudflare_zone_id, TF_VAR_letsencrypt_email
-# See .env.example.
+# See .mise.local.toml.example.
 # ═════════════════════════════════════════════════════════════════════════════
 
 # Drive OpenTofu, not Terraform. Requires `tofu` on PATH (provided by mise).
@@ -47,10 +47,12 @@ inputs = {
   base_domain          = "od.heinle.cc"
   cloudflare_zone_name = "heinle.cc"
 
-  # Node sizing — x86 only, never CAX/ARM. Max per-node type is cx33.
+  # Node sizing — x86 only, never CAX/ARM.
+  # Hetzner shared-x86 line: cx23 = 2 vCPU/4 GB, cx33 = 4/8, cx43 = 8/16,
+  # cx53 = 16/32. Keep total agent RAM >= 32 GB (openDesk eval minimum).
   control_plane_type = "cx23" # 2 vCPU / 4 GB  — k3s system only
-  agent_type         = "cx33" # 8 vCPU / 16 GB — openDesk workloads
-  agent_count        = 3      # 3 × cx33 = 24 vCPU / 48 GB total
+  agent_type         = "cx43" # 8 vCPU / 16 GB — openDesk workloads
+  agent_count        = 3      # 3 × cx43 = 24 vCPU / 48 GB total
 
   # Hetzner Load Balancer for ingress.
   lb_type = "lb11" # 5 Gbit/s, up to 25 targets

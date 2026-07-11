@@ -31,14 +31,14 @@ variable "control_plane_type" {
     binaries and will crash-loop on ARM nodes.
 
     The control-plane node only runs k3s system components (API server,
-    scheduler, controller-manager, etcd). cx22 (2 vCPU / 4 GB) is sufficient.
+    scheduler, controller-manager, etcd). cx23 (2 vCPU / 4 GB) is sufficient.
   EOT
   type        = string
   default     = "cx23"
 
   validation {
     condition     = !startswith(lower(var.control_plane_type), "cax")
-    error_message = "ARM/Ampere instances (CAX prefix) are not supported by openDesk. Use an x86 type such as cx22."
+    error_message = "ARM/Ampere instances (CAX prefix) are not supported by openDesk. Use an x86 type such as cx23."
   }
 }
 
@@ -50,23 +50,31 @@ variable "agent_type" {
     openDesk. Several openDesk container images and Python wheels ship x86-only
     binaries and will crash-loop on ARM nodes.
 
-    cx33 provides 8 vCPU / 16 GB RAM per node. With the default 3 agents the
+    cx43 provides 8 vCPU / 16 GB RAM per node. With the default 3 agents the
     cluster has 24 vCPU / 48 GB available for workloads — well above the
     openDesk evaluation minimum of 12 vCPU / 32 GB.
+
+    CAUTION: cx33 is only 4 vCPU / 8 GB. Three cx33 agents (24 GB total) fall
+    below the openDesk RAM minimum; keep total agent RAM at 32 GB or more.
   EOT
   type        = string
-  default     = "cx33"
+  default     = "cx43"
 
   validation {
     condition     = !startswith(lower(var.agent_type), "cax")
-    error_message = "ARM/Ampere instances (CAX prefix) are not supported by openDesk. Use an x86 type such as cx33."
+    error_message = "ARM/Ampere instances (CAX prefix) are not supported by openDesk. Use an x86 type such as cx43."
   }
 }
 
 variable "agent_count" {
-  description = "Number of agent (worker) nodes. Three cx33 nodes provide 24 vCPU / 48 GB, comfortably above the openDesk evaluation minimum of 12 vCPU / 32 GB."
+  description = "Number of agent (worker) nodes. Three cx43 nodes provide 24 vCPU / 48 GB, comfortably above the openDesk evaluation minimum of 12 vCPU / 32 GB."
   type        = number
   default     = 3
+
+  validation {
+    condition     = var.agent_count >= 1
+    error_message = "At least one agent node is required — all openDesk workloads run on the agent pool."
+  }
 }
 
 variable "lb_type" {

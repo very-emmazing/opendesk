@@ -6,12 +6,12 @@
 # configured from the cluster module's outputs, wired in by the Terragrunt
 # dependency block in live/platform/terragrunt.hcl.
 #
-# Compatible with OpenTofu >= 1.8 and Terraform >= 1.10.1. Project standard is
-# OpenTofu (driven by Terragrunt via terraform_binary = "tofu").
+# Compatible with OpenTofu >= 1.10.1 (aligned with the cluster module). The
+# project standard is OpenTofu (driven by Terragrunt via terraform_binary = "tofu").
 # ═════════════════════════════════════════════════════════════════════════════
 
 terraform {
-  required_version = ">= 1.8.0"
+  required_version = ">= 1.10.1"
 
   required_providers {
     # Pinned to v4.x — Cloudflare v5 renamed cloudflare_record to
