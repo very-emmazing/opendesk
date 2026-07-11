@@ -26,7 +26,7 @@ module "kube_hetzner" {
   network_region = "eu-central"
 
   # ── Control-plane node pool ────────────────────────────────────────────────
-  # Single cx22 node (2 vCPU / 4 GB RAM). Runs k3s system components only
+  # Single cx23 node (2 vCPU / 4 GB RAM). Runs k3s system components only
   # (API server, scheduler, controller-manager, etcd). All openDesk workloads
   # are scheduled on the agent pool below.
   #
@@ -35,7 +35,7 @@ module "kube_hetzner" {
   control_plane_nodepools = [
     {
       name        = "cp-${var.location}"
-      server_type = var.control_plane_type # default: cx22
+      server_type = var.control_plane_type # default: cx23
       location    = var.location           # default: nbg1
       labels      = []
       taints      = []
@@ -44,12 +44,14 @@ module "kube_hetzner" {
   ]
 
   # ── Agent (worker) node pool ───────────────────────────────────────────────
-  # Three cx33 nodes (8 vCPU / 16 GB RAM each) = 24 vCPU / 48 GB for
+  # Three cx43 nodes (8 vCPU / 16 GB RAM each) = 24 vCPU / 48 GB for
   # openDesk workloads. The evaluation minimum is 12 vCPU / 32 GB.
+  # NOTE: cx33 is only 4 vCPU / 8 GB — three of them (24 GB total) fall BELOW
+  # the openDesk RAM minimum. Do not downsize the agents below 32 GB total.
   agent_nodepools = [
     {
       name        = "workers-${var.location}"
-      server_type = var.agent_type # default: cx33
+      server_type = var.agent_type # default: cx43
       location    = var.location   # default: nbg1
       labels      = []
       taints      = []
@@ -85,7 +87,7 @@ module "kube_hetzner" {
   # control-plane API LB). Set to match the node location.
   load_balancer_location = var.location
 
-  # ── Pinned add-on versions ────────────────────────────────────────────────
+  # ── Pinned versions ───────────────────────────────────────────────────────
   # The module fetches the latest release tags from GitHub API at plan time
   # (data.http resources). Pinning avoids GitHub rate-limit errors in CI/CD
   # environments that share an IP and also ensures reproducible deployments.
@@ -98,6 +100,20 @@ module "kube_hetzner" {
   hetzner_ccm_version = "v1.33.0" # hcloud cloud controller manager
   hetzner_csi_version = "v2.21.2" # hcloud CSI block-storage driver
   kured_version       = "1.22.1"  # Kubernetes reboot daemon (no "v" prefix!)
+
+  # Pin the k3s minor channel (module default at v2.20.0, made explicit) so a
+  # module upgrade cannot silently change the cluster version. kubectl in
+  # .mise.toml is pinned within one minor of this to respect the version skew
+  # policy.
+  initial_k3s_channel = "v1.33"
+
+  # cert-manager: the platform module hard-depends on it (Cloudflare token
+  # Secret + letsencrypt-dns ClusterIssuer live in its namespace), so enable it
+  # explicitly rather than relying on the module default. Pin the version —
+  # the module default "*" installs whatever is latest at apply time, which is
+  # not reproducible.
+  enable_cert_manager  = true
+  cert_manager_version = "v1.21.0"
 }
 
 # ── Kubeconfig file ───────────────────────────────────────────────────────────

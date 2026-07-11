@@ -11,12 +11,18 @@ The stack is built with **OpenTofu** (not Terraform), orchestrated by
 
 | Layer | Where |
 |---|---|
+| MicroOS node snapshot | `packer/` — built automatically when missing (before-apply hook) |
 | Hetzner nodes, network, firewall | `modules/cluster` (`hcloud` provider) |
-| k3s cluster | `modules/cluster` → `kube-hetzner/kube-hetzner/hcloud` v2.20.0 |
+| k3s cluster + cert-manager | `modules/cluster` → `kube-hetzner/kube-hetzner/hcloud` v2.20.0 |
 | Hetzner Load Balancer (ingress) | `modules/cluster` (`hcloud_load_balancer`) |
 | haproxy-ingress (Deployment, LB Service) | `modules/platform` (`helm_release`) |
-| cert-manager + ClusterIssuer `letsencrypt-dns` | `modules/platform` (`helm_release` + `kubectl_manifest`) |
+| ClusterIssuer `letsencrypt-dns` + CF token Secret | `modules/platform` (`kubectl_manifest` + `kubernetes_secret_v1`) |
 | Cloudflare DNS (`*.od.heinle.cc`, `od.heinle.cc`) | `modules/platform` (`cloudflare` provider) |
+| Runtime CSI volume cleanup | `scripts/cleanup-runtime-storage.sh` — before-destroy hook |
+
+**Lifecycle TL;DR:** `mise run up` builds everything from a bare Hetzner
+project with no manual steps; `mise run down` removes everything again,
+including the runtime-created block volumes that plain `destroy` would orphan.
 
 **What it does NOT manage:**
 
@@ -30,14 +36,18 @@ resources would be unmaintainable.
 
 ```
 .
-├── .mise.toml                  # pinned toolchain: opentofu, terragrunt, kubectl, helm, helmfile
-├── .env.example                # template for TF_VAR_* secrets/account values (copy to .env)
+├── .mise.toml                  # pinned toolchain + the `up` / `down` lifecycle tasks
+├── .mise.local.toml.example    # template for TF_VAR_* secrets (copy to .mise.local.toml)
 ├── terragrunt.hcl              # root Terragrunt config: tofu binary, state backend, common inputs
+├── packer/                     # MicroOS snapshot template (built automatically when missing)
+├── scripts/
+│   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
+│   └── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
 ├── modules/
 │   ├── cluster/                # Hetzner nodes + network + Load Balancer + kubeconfig
 │   └── platform/               # haproxy-ingress + cert-manager + Cloudflare DNS
 └── live/
-    ├── cluster/terragrunt.hcl  # cluster unit
+    ├── cluster/terragrunt.hcl  # cluster unit (carries the lifecycle hooks)
     └── platform/terragrunt.hcl # platform unit (depends on cluster)
 ```
 
@@ -68,7 +78,7 @@ curl https://mise.run | sh
 
 cd opendesk
 mise trust          # approve this repo's .mise.toml
-mise install        # installs opentofu, terragrunt, kubectl, helm, helmfile
+mise install        # installs opentofu, terragrunt, packer, kubectl, helm, helmfile, jq
 
 mise exec -- tofu version
 mise exec -- terragrunt --version
@@ -78,8 +88,8 @@ Either prefix commands with `mise exec --`, or run `mise activate` in your
 shell so the pinned binaries are on `PATH` automatically. The rest of this
 README assumes the tools are active (plain `terragrunt`, `tofu`, `kubectl`).
 
-> Versions in `.mise.toml` are pinned at the minor level (e.g. `opentofu =
-> "1.8"`); mise resolves the latest matching patch. Bump them deliberately.
+> Versions in `.mise.toml` are pinned to exact patch versions (mise's aqua
+> backend requires exact pins). Bump them deliberately when upgrading.
 
 ## Step 1 — Provide credentials
 
@@ -107,27 +117,35 @@ with `TF_VAR_ssh_public_key_path` / `TF_VAR_ssh_private_key_path` in `.mise.loca
 Non-secret tunables (cluster name, location, node sizes, LB type, base domain)
 live centrally in [`terragrunt.hcl`](./terragrunt.hcl) — edit them there.
 
-## Step 2 — Apply the whole stack
-
-Terragrunt resolves the `cluster → platform` dependency and applies them in
-order, with a single command:
+## Step 2 — Build the whole stack with one command
 
 ```bash
-terragrunt run-all apply
+mise run up
 ```
 
-Review the plans, type `yes` when prompted (or add
-`--terragrunt-non-interactive` once you trust it). This takes **~10–15 minutes**
-total:
+That's it — the build is fully automatic. `mise run up` runs
+`terragrunt run-all apply --terragrunt-non-interactive` scoped to `live/`,
+and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
 
+0. **MicroOS snapshot check** (`scripts/ensure-microos-snapshot.sh`) — the
+   kube-hetzner module boots nodes from an openSUSE MicroOS snapshot that must
+   exist in your Hetzner project. The hook checks for it via the Hetzner API
+   and, only on the very first run, builds it with Packer (**~10 min**, using a
+   temporary server that Packer cleans up afterwards). Subsequent runs skip
+   this instantly.
 1. **cluster** (~5–10 min) — creates the Hetzner servers, boots MicroOS,
-   installs k3s + Hetzner CCM/CSI, provisions the Load Balancer, and writes
-   `kubeconfig.yaml` to the repo root.
+   installs k3s + Hetzner CCM/CSI + cert-manager, provisions the Load
+   Balancer, and writes `kubeconfig.yaml` to the repo root.
 2. **platform** (~3–5 min) — installs haproxy-ingress (LoadBalancer Service
-   bound to the LB), cert-manager + the `letsencrypt-dns` ClusterIssuer, and
-   the Cloudflare A records for `*.od.heinle.cc` / `od.heinle.cc`.
+   bound to the LB), the `letsencrypt-dns` ClusterIssuer, and the Cloudflare
+   A records for `*.od.heinle.cc` / `od.heinle.cc`.
 
-To work on a single unit, `cd` into it and use plain Terragrunt:
+Total: **~10–15 minutes** (~20–25 on the very first run, when the snapshot is
+built).
+
+To review plans interactively instead, run `terragrunt run-all apply` yourself
+and confirm each prompt. To work on a single unit, `cd` into it and use plain
+Terragrunt:
 
 ```bash
 cd live/cluster   && terragrunt apply
@@ -308,40 +326,55 @@ Then run through this checklist before declaring the environment ready:
 
 ---
 
-## Teardown — IMPORTANT: read before destroying
-
-**The IaC does not know about Hetzner block volumes created at runtime.**
-
-When openDesk deploys, the Hetzner CSI driver creates block volumes in your
-Hetzner project for each PersistentVolumeClaim. These volumes are _not_ in
-OpenTofu state (the IaC never created them — the CSI driver did, in response to
-PVCs created by Helm charts). Destroying the cluster without cleaning them up
-first leaves orphaned volumes that:
-
-1. Continue to incur hourly charges in your Hetzner account.
-2. Cannot be imported into state retroactively.
-
-### Correct teardown order
+## Teardown — complete removal with one command
 
 ```bash
-export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
-
-# 1. Uninstall openDesk and delete its PVCs.
-#    The CSI driver deletes the backing Hetzner volumes as PVCs are removed.
-helmfile destroy -e dev -n opendesk
-kubectl delete namespace opendesk --wait=true
-
-# 2. Confirm in the Hetzner console that no leftover volumes remain.
-#    Console → Cloud → <your project> → Volumes
-#    If any orphaned volumes appear, delete them manually before continuing.
-
-# 3. Destroy the IaC — platform first, then cluster (reverse dependency order).
-terragrunt run-all destroy
+mise run down
 ```
 
-`run-all destroy` tears the units down in reverse dependency order
-(platform → cluster). To do it by hand: `cd live/platform && terragrunt
-destroy`, then `cd live/cluster && terragrunt destroy`.
+`mise run down` runs `terragrunt run-all destroy --terragrunt-non-interactive`
+scoped to `live/`, tearing the units down in reverse dependency order
+(platform → cluster).
+A `before_hook` on the cluster unit (`scripts/cleanup-runtime-storage.sh`)
+solves the classic orphaned-volume trap automatically:
+
+**The IaC does not know about Hetzner block volumes created at runtime.** When
+openDesk deploys, the Hetzner CSI driver creates a block volume in your Hetzner
+project for each PersistentVolumeClaim — outside OpenTofu state. Destroying the
+cluster without removing them first leaves orphaned volumes that keep incurring
+hourly charges and cannot be imported into state retroactively.
+
+The pre-destroy hook therefore, before the cluster is torn down:
+
+1. Deletes the `opendesk` namespace and all PVCs (while the cluster is still
+   alive, so the CSI driver deletes the backing volumes cleanly), and waits for
+   the CSI-backed PersistentVolumes to disappear.
+2. Sweeps the Hetzner API for any leftover volumes named `pvc-*` and
+   detaches + deletes them — this backstop also works when the cluster is
+   already broken or unreachable.
+
+> **Assumption:** the Hetzner project is dedicated to this cluster. The sweep
+> deletes every `pvc-*`-named volume in the project. Do not point this repo at
+> a project shared with other workloads.
+
+The Packer-built MicroOS snapshot is **kept** by default — it costs cents per
+month and makes the next `mise run up` ~10 minutes faster. For truly complete
+removal including the snapshot:
+
+```bash
+mise run down-full
+```
+
+After `mise run down-full` the Hetzner project is completely empty (after
+`mise run down`, only the MicroOS snapshot remains). Locally, only the
+gitignored `state/` directory is left behind.
+
+Manual equivalent, if you prefer doing it by hand:
+
+```bash
+./scripts/cleanup-runtime-storage.sh              # or --with-snapshot
+(cd live && terragrunt run-all destroy)           # platform first, then cluster
+```
 
 ---
 
@@ -350,9 +383,10 @@ destroy`, then `cd live/cluster && terragrunt destroy`.
 | Requirement | Notes |
 |---|---|
 | mise | Provisions the pinned toolchain (`mise install`) |
-| OpenTofu ≥ 1.8 | Installed by mise; driven by Terragrunt (`terraform_binary = "tofu"`) |
-| Terragrunt ~ 0.67 | Installed by mise; orchestrates the units |
-| Hetzner Cloud account | API token with Read & Write scope |
+| OpenTofu ≥ 1.10.1 | Installed by mise; driven by Terragrunt (`terraform_binary = "tofu"`) |
+| Terragrunt ~ 0.67 | Installed by mise; orchestrates the units + lifecycle hooks |
+| Packer + jq | Installed by mise; used by the automatic snapshot build / cleanup scripts |
+| Hetzner Cloud account | **Dedicated project** recommended; API token with Read & Write scope |
 | Cloudflare account | Zone `heinle.cc` managed in Cloudflare |
 | Cloudflare API token | Scope: `Zone.DNS:Edit` on `heinle.cc` only |
 | SSH key pair | Used by the module to bootstrap k3s via cloud-init |
@@ -365,17 +399,20 @@ The cluster uses a split control-plane / worker topology:
 | Role | Default type | vCPU | RAM | Count |
 |---|---|---|---|---|
 | Control-plane | `cx23` | 2 | 4 GB | 1 |
-| Agent (worker) | `cx33` | 8 | 16 GB | 3 (default) |
+| Agent (worker) | `cx43` | 8 | 16 GB | 3 (default) |
 | **Total worker capacity** | | **24** | **48 GB** | |
 
-The openDesk evaluation minimum is 12 vCPU / 32 GB. Three `cx33` agents
+The openDesk evaluation minimum is 12 vCPU / 32 GB. Three `cx43` agents
 provide 24 vCPU / 48 GB — roughly 2× the minimum, with comfortable headroom for
 all 35+ openDesk services. The control-plane node runs only k3s system
 components and does not contribute to workload capacity.
 
 Adjust `agent_count` or `agent_type` in [`terragrunt.hcl`](./terragrunt.hcl) if
-you need more or less capacity. The maximum per-node type is `cx33`
-(8 vCPU / 16 GB).
+you need more or less capacity. Hetzner's shared-x86 line for reference:
+`cx23` = 2 vCPU / 4 GB, `cx33` = 4 / 8, `cx43` = 8 / 16, `cx53` = 16 / 32.
+**Keep total agent RAM at 32 GB or more** — e.g. 2 × `cx43` (16 vCPU / 32 GB)
+is the cheapest configuration that still meets the minimum; 3 × `cx33` (24 GB)
+does NOT.
 
 **ARM instances (CAX / Ampere) are NOT supported.** openDesk ships x86-only
 container images and Python wheels. Using a CAX node will result in
@@ -401,7 +438,7 @@ as environment variables automatically.
 | `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
 | `cluster_name` | terragrunt.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
 | `control_plane_type` | terragrunt.hcl | `cx23` | Control-plane server type (x86 only) |
-| `agent_type` | terragrunt.hcl | `cx33` | Worker server type (x86 only, max cx33) |
+| `agent_type` | terragrunt.hcl | `cx43` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
 | `agent_count` | terragrunt.hcl | `3` | Number of worker nodes |
 | `lb_type` | terragrunt.hcl | `lb11` | Hetzner Load Balancer type for ingress |
 | `location` | terragrunt.hcl | `nbg1` | Hetzner datacenter (Nuremberg) |

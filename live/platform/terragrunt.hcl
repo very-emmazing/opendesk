@@ -25,7 +25,13 @@ dependency "cluster" {
   # Mock values let `terragrunt plan/validate` run on the platform unit before
   # the cluster has been applied (e.g. in CI). They are never used during a real
   # apply, where the actual cluster outputs are read instead.
-  mock_outputs_allowed_terraform_commands = ["validate", "plan", "init", "fmt"]
+  #
+  # "destroy" is included so `mise run down` stays idempotent: when the cluster
+  # is already gone (its outputs missing), destroying the platform unit's empty
+  # state still succeeds instead of failing on unresolvable dependency outputs.
+  # During a normal teardown the cluster still exists (reverse dependency
+  # order), so real outputs — not mocks — are used.
+  mock_outputs_allowed_terraform_commands = ["validate", "plan", "init", "fmt", "destroy"]
   mock_outputs = {
     kube_host = "https://127.0.0.1:6443"
     # kube_hetzner returns base64decode(kubeconfig cert data), so mock values

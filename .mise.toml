@@ -6,8 +6,8 @@
 # single source of truth for the toolchain: contributors and CI get identical
 # binaries without manual installs.
 #
-# Versions are pinned at the minor level; mise resolves the latest matching
-# patch. Bump them deliberately when you want newer releases.
+# Versions are pinned to exact patch versions (the aqua backend requires exact
+# pins). Bump them deliberately when you want newer releases.
 # ═════════════════════════════════════════════════════════════════════════════
 
 [tools]
@@ -21,16 +21,45 @@ opentofu = "1.10.10"
 # cluster → platform dependency.
 terragrunt = "0.67.0"
 
-# Packer builds the MicroOS snapshot in Hetzner (one-time prerequisite for the
-# cluster module). Run: packer init packer/ && packer build -only=hcloud.microos-x86-snapshot packer/
+# Packer builds the MicroOS snapshot in Hetzner (prerequisite for the cluster
+# module). Built automatically when missing by scripts/ensure-microos-snapshot.sh,
+# which runs as a Terragrunt before_hook on `apply` of the cluster unit.
 packer = "1.15.4"
 
 # Cluster tooling for the post-apply verification and the openDesk helmfile step.
-kubectl  = "1.31.14"
+# kubectl is pinned within one minor of the cluster's k3s channel (v1.33, set
+# explicitly in modules/cluster/main.tf) to stay inside the supported skew.
+kubectl  = "1.34.9"
 helm     = "3.16.4"
 helmfile = "0.168.0"
+
+# jq is used by the lifecycle scripts under scripts/ (Hetzner API responses).
+jq = "1.8.2"
 
 [env]
 # Secrets and account-specific values are NOT stored here — they live in
 # .mise.local.toml (gitignored). Copy .mise.local.toml.example there and fill
 # in real values; mise injects them as environment variables automatically.
+
+# ── Lifecycle tasks ───────────────────────────────────────────────────────────
+# `mise run up` / `mise run down` are the single-command entry points for the
+# whole stack. The Terragrunt before_hooks on the cluster unit make them fully
+# self-contained (snapshot auto-build on up, CSI volume sweep on down).
+
+# --terragrunt-working-dir live scopes run-all to the two units and keeps the
+# root terragrunt.hcl (which only holds shared config) out of the run queue.
+
+[tasks.up]
+description = "Build everything: MicroOS snapshot (if missing) → cluster → platform"
+run = "terragrunt run-all apply --terragrunt-non-interactive --terragrunt-working-dir live"
+
+[tasks.down]
+description = "Remove everything: openDesk PVCs + CSI volumes → platform → cluster"
+run = "terragrunt run-all destroy --terragrunt-non-interactive --terragrunt-working-dir live"
+
+[tasks.down-full]
+description = "Like down, but also deletes the Packer-built MicroOS snapshot"
+run = [
+  "terragrunt run-all destroy --terragrunt-non-interactive --terragrunt-working-dir live",
+  "./scripts/cleanup-runtime-storage.sh --with-snapshot",
+]
