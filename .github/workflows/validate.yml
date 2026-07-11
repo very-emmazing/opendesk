@@ -58,9 +58,9 @@ jobs:
         run: tofu fmt -check -recursive -diff
 
       - name: Check Terragrunt HCL formatting
-        run: terragrunt hclfmt --terragrunt-check --terragrunt-diff
+        run: terragrunt hcl fmt --check --diff
 
       - name: Validate all units
-        # run-all validate resolves the cluster→platform dependency and uses the
-        # platform unit's mock outputs, so no live cluster is required.
-        run: terragrunt run-all validate --terragrunt-non-interactive --terragrunt-working-dir live
+        # `run --all validate` resolves the cluster→platform dependency and uses
+        # the platform unit's mock outputs, so no live cluster is required.
+        run: terragrunt --non-interactive --working-dir live run --all -- validate

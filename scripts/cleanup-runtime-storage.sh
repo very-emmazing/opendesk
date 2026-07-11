@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ═════════════════════════════════════════════════════════════════════════════
 # cleanup-runtime-storage.sh — remove storage created at runtime by the CSI
-# driver, so `terragrunt run-all destroy` is a COMPLETE removal.
+# driver, so `terragrunt run --all destroy` is a COMPLETE removal.
 #
 # The IaC does not know about Hetzner block volumes created at runtime: when
 # openDesk (or anything else) creates a PersistentVolumeClaim, the hcloud CSI

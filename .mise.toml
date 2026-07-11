@@ -18,8 +18,10 @@
 opentofu = "1.10.10"
 
 # Terragrunt orchestrates the OpenTofu units under live/ and wires the
-# cluster → platform dependency.
-terragrunt = "0.67.0"
+# cluster → platform dependency. v1.x CLI: `run --all <cmd>` (was `run-all`),
+# `--non-interactive`/`--working-dir` (dropped the `--terragrunt-` prefix),
+# `hcl fmt` (was `hclfmt`), and the root config is named root.hcl.
+terragrunt = "1.1.0"
 
 # Packer builds the MicroOS snapshot in Hetzner (prerequisite for the cluster
 # module). Built automatically when missing by scripts/ensure-microos-snapshot.sh,
@@ -46,20 +48,20 @@ jq = "1.8.2"
 # whole stack. The Terragrunt before_hooks on the cluster unit make them fully
 # self-contained (snapshot auto-build on up, CSI volume sweep on down).
 
-# --terragrunt-working-dir live scopes run-all to the two units and keeps the
-# root terragrunt.hcl (which only holds shared config) out of the run queue.
+# --working-dir live scopes the run to the two units under live/ and keeps the
+# root.hcl (which only holds shared config) out of the run queue.
 
 [tasks.up]
 description = "Build everything: MicroOS snapshot (if missing) → cluster → platform"
-run = "terragrunt run-all apply --terragrunt-non-interactive --terragrunt-working-dir live"
+run = "terragrunt --non-interactive --working-dir live run --all -- apply"
 
 [tasks.down]
 description = "Remove everything: openDesk PVCs + CSI volumes → platform → cluster"
-run = "terragrunt run-all destroy --terragrunt-non-interactive --terragrunt-working-dir live"
+run = "terragrunt --non-interactive --working-dir live run --all -- destroy"
 
 [tasks.down-full]
 description = "Like down, but also deletes the Packer-built MicroOS snapshot"
 run = [
-  "terragrunt run-all destroy --terragrunt-non-interactive --terragrunt-working-dir live",
+  "terragrunt --non-interactive --working-dir live run --all -- destroy",
   "./scripts/cleanup-runtime-storage.sh --with-snapshot",
 ]
