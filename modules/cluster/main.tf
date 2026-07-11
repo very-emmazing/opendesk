@@ -131,7 +131,7 @@ module "kube_hetzner" {
   k3s_channel = "v1.33"
 
   # cert-manager: the platform module hard-depends on it (Cloudflare token
-  # Secret + letsencrypt-dns ClusterIssuer live in its namespace), so enable it
+  # Secret + letsencrypt-prod ClusterIssuer live in its namespace), so enable it
   # explicitly rather than relying on the module default. Pin the version —
   # the module default "*" installs whatever is latest at apply time, which is
   # not reproducible.

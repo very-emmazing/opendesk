@@ -16,7 +16,7 @@ The stack is built with **OpenTofu** (not Terraform), orchestrated by
 | k3s cluster + cert-manager | `modules/cluster` → `kube-hetzner/kube-hetzner/hcloud` v3.0.0 |
 | Hetzner Load Balancer (ingress) | `modules/cluster` (`hcloud_load_balancer`) |
 | haproxy-ingress (Deployment, LB Service) | `modules/platform` (`helm_release`) |
-| ClusterIssuer `letsencrypt-dns` + CF token Secret | `modules/platform` (`kubectl_manifest` + `kubernetes_secret_v1`) |
+| ClusterIssuer `letsencrypt-prod` + CF token Secret | `modules/platform` (`kubectl_manifest` + `kubernetes_secret_v1`) |
 | Cloudflare DNS (`*.od.heinle.eu.org`, `od.heinle.eu.org`) | `modules/platform` (`cloudflare` provider) |
 | Runtime CSI volume cleanup | `scripts/cleanup-runtime-storage.sh` — before-destroy hook |
 
@@ -143,7 +143,7 @@ and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
    installs k3s + Hetzner CCM/CSI + cert-manager, provisions the Load
    Balancer, and writes `kubeconfig.yaml` to the repo root.
 2. **platform** (~3–5 min) — installs haproxy-ingress (LoadBalancer Service
-   bound to the LB), the `letsencrypt-dns` ClusterIssuer, and the Cloudflare
+   bound to the LB), the `letsencrypt-prod` ClusterIssuer, and the Cloudflare
    A records for `*.od.heinle.eu.org` / `od.heinle.eu.org`.
 
 Total: **~10–15 minutes** (~20–25 on the very first run, when the snapshot is
@@ -177,7 +177,7 @@ kubectl get storageclass
 kubectl get ingressclass
 # Expected: haproxy (default)
 
-kubectl -n cert-manager get clusterissuer letsencrypt-dns
+kubectl -n cert-manager get clusterissuer letsencrypt-prod
 # Expected: READY=True  (may take 30–60 s for ACME registration)
 
 kubectl -n haproxy-ingress get svc
@@ -261,7 +261,7 @@ cert-manager runs the Let's Encrypt DNS-01 challenge in the background. Confirm
 it completed before trusting any service:
 
 ```bash
-kubectl -n cert-manager get clusterissuer letsencrypt-dns
+kubectl -n cert-manager get clusterissuer letsencrypt-prod
 # READY=True required
 
 kubectl -n opendesk get certificate
