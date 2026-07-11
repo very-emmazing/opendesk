@@ -7,7 +7,7 @@
 # that cert-manager needs to complete ACME challenges.
 #
 # cert-manager manages TLS certificates for all openDesk sub-services.
-# openDesk uses a single wildcard certificate (*.od.heinle.cc) issued by
+# openDesk uses a single wildcard certificate (*.od.heinle.eu.org) issued by
 # Let's Encrypt. Wildcards REQUIRE DNS-01 challenge; HTTP-01 cannot issue
 # wildcard certificates. We use Cloudflare as the DNS-01 provider.
 # ═════════════════════════════════════════════════════════════════════════════
@@ -17,7 +17,7 @@
 # it creates a temporary _acme-challenge TXT record in Cloudflare, waits for
 # propagation, and then deletes it after Let's Encrypt validates the challenge.
 #
-# The token needs ONLY Zone.DNS:Edit on heinle.cc — do not use a global token.
+# The token needs ONLY Zone.DNS:Edit on heinle.eu.org — do not use a global token.
 resource "kubernetes_secret_v1" "cloudflare_api_token" {
   metadata {
     name      = "cloudflare-api-token"

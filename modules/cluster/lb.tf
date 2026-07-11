@@ -4,7 +4,7 @@
 # Pre-provisioning the LB here (in the cluster module) gives us a stable public
 # IP before the platform module deploys haproxy-ingress. haproxy-ingress is
 # deployed with service.type=LoadBalancer and the annotation
-# load-balancer.hetzner.cloud/id pointing at this LB (the id is exported as an
+# load-balancer.hetzner.cloud/name pointing at this LB (the id is exported as an
 # output and consumed by the platform module via a Terragrunt dependency). The
 # Hetzner cloud controller manager (CCM) then manages LB targets (the agent
 # nodes) and port maps (80 and 443 → haproxy NodePorts) automatically.

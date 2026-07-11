@@ -68,10 +68,13 @@ resource "helm_release" "haproxy_ingress" {
         service:
           type: LoadBalancer
           annotations:
-            # Use the pre-provisioned LB from the cluster module instead of
-            # letting CCM create a new one. This gives a stable IP that the
-            # Cloudflare A records already point at.
-            load-balancer.hetzner.cloud/id: "${var.lb_id}"
+            # Adopt the pre-provisioned LB from the cluster module instead of
+            # letting CCM create a new one, so the stable IP the Cloudflare A
+            # records point at is the one actually serving traffic.
+            # NOTE: the Hetzner CCM matches an existing LB by NAME, not id — the
+            # /id annotation is ignored and CCM silently creates a second LB.
+            # Must be /name set to the pre-provisioned LB's name.
+            load-balancer.hetzner.cloud/name: "${var.lb_name}"
             # Route LB→node traffic via the cluster private network.
             # Prevents NodePort traffic from traversing the public NIC and
             # avoids the need for port 80/443 rules in the node firewall.

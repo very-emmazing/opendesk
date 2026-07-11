@@ -22,13 +22,13 @@
 HCLOUD_TOKEN           = "YOUR_HCLOUD_API_TOKEN"
 TF_VAR_hcloud_token    = "YOUR_HCLOUD_API_TOKEN"
 
-# Cloudflare API token scoped to Zone.DNS:Edit on heinle.cc only.
+# Cloudflare API token scoped to Zone.DNS:Edit on heinle.eu.org only.
 TF_VAR_cloudflare_api_token = "YOUR_CLOUDFLARE_API_TOKEN"
 
 # ── Account-specific (non-secret) ─────────────────────────────────────────────
 
-# Cloudflare Zone ID for heinle.cc.
-# Dashboard → heinle.cc → Overview → Zone ID (right sidebar).
+# Cloudflare Zone ID for heinle.eu.org.
+# Dashboard → heinle.eu.org → Overview → Zone ID (right sidebar).
 TF_VAR_cloudflare_zone_id = "YOUR_CLOUDFLARE_ZONE_ID_FOR_HEINLE_CC"
 
 # Email for the Let's Encrypt ACME account (receives expiry warnings).

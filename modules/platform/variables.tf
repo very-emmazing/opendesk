@@ -24,7 +24,7 @@ variable "kube_client_key" {
 
 # ── Hetzner Load Balancer references (from cluster module) ─────────────────────
 variable "lb_id" {
-  description = "ID of the Hetzner Load Balancer. Applied to haproxy-ingress via the load-balancer.hetzner.cloud/id Service annotation so CCM binds the Service to the pre-provisioned LB."
+  description = "ID of the Hetzner Load Balancer. Applied to haproxy-ingress via the load-balancer.hetzner.cloud/name Service annotation so CCM binds the Service to the pre-provisioned LB."
   type        = string
 }
 
@@ -33,28 +33,33 @@ variable "lb_ipv4" {
   type        = string
 }
 
+variable "lb_name" {
+  description = "Name of the pre-provisioned Hetzner Load Balancer. Set on the haproxy-ingress Service via load-balancer.hetzner.cloud/name so the Hetzner CCM adopts it (by name) instead of creating a second LB."
+  type        = string
+}
+
 # ── Cloudflare / cert-manager ──────────────────────────────────────────────────
 variable "cloudflare_api_token" {
-  description = "Cloudflare API token with Zone.DNS:Edit scoped to heinle.cc. Used both for cert-manager's DNS-01 ACME solver and for creating the DNS records. Pass via TF_VAR_cloudflare_api_token (never commit it)."
+  description = "Cloudflare API token with Zone.DNS:Edit scoped to heinle.eu.org. Used both for cert-manager's DNS-01 ACME solver and for creating the DNS records. Pass via TF_VAR_cloudflare_api_token (never commit it)."
   type        = string
   sensitive   = true
 }
 
 variable "cloudflare_zone_id" {
-  description = "Cloudflare Zone ID for heinle.cc. Find it on the Cloudflare dashboard: Overview → API section (right sidebar) → Zone ID."
+  description = "Cloudflare Zone ID for heinle.eu.org. Find it on the Cloudflare dashboard: Overview → API section (right sidebar) → Zone ID."
   type        = string
 }
 
 variable "cloudflare_zone_name" {
   description = "Root domain name of the Cloudflare zone. Must be the parent of base_domain."
   type        = string
-  default     = "heinle.cc"
+  default     = "heinle.eu.org"
 }
 
 variable "base_domain" {
   description = "Base domain for the openDesk deployment. Creates A records for '{base_domain}' and '*.{base_domain}'. Must be a subdomain of cloudflare_zone_name."
   type        = string
-  default     = "od.heinle.cc"
+  default     = "od.heinle.eu.org"
 }
 
 variable "letsencrypt_email" {

@@ -44,8 +44,8 @@ remote_state {
 inputs = {
   cluster_name         = "opendesk-eval"
   location             = "nbg1"
-  base_domain          = "od.heinle.cc"
-  cloudflare_zone_name = "heinle.cc"
+  base_domain          = "od.heinle.eu.org"
+  cloudflare_zone_name = "heinle.eu.org"
 
   # Node sizing — x86 only, never CAX/ARM.
   # Hetzner shared-x86 line: cx23 = 2 vCPU/4 GB, cx33 = 4/8, cx43 = 8/16,
