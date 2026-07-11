@@ -492,6 +492,36 @@ so CI never touches a real Hetzner or Cloudflare account and needs no secrets.
 
 ---
 
+## Provider lock files
+
+Each unit commits a `.terraform.lock.hcl` (`live/cluster/` and `live/platform/`)
+so provider versions **and checksums** are pinned reproducibly — every
+contributor and CI run resolves byte-identical providers, matching the
+mise-pinned tool philosophy. Terragrunt copies the lock file generated in its
+cache back into the unit directory automatically.
+
+Regenerate them after changing a provider constraint (from a machine with
+network access to the provider registry — CI or your workstation):
+
+```bash
+# Records hashes for every platform a contributor or CI runner might use, so
+# `tofu init` never needs to reach the registry to re-verify on another OS/arch.
+for unit in cluster platform; do
+  ( cd "live/$unit" && terragrunt run -- providers lock \
+      -platform=linux_amd64 -platform=linux_arm64 \
+      -platform=darwin_amd64 -platform=darwin_arm64 )
+done
+
+git add live/cluster/.terraform.lock.hcl live/platform/.terraform.lock.hcl
+git commit -m "Update provider lock files"
+```
+
+> Generate these **after** the provider version constraints are final (e.g.
+> after a provider major-version bump merges), so the recorded checksums match
+> what everyone will install.
+
+---
+
 ## Architecture decisions
 
 ### Why OpenTofu and not Terraform?
