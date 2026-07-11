@@ -90,9 +90,14 @@ module "kube_hetzner" {
   # (data.http resources). Pinning avoids GitHub rate-limit errors in CI/CD
   # environments that share an IP and also ensures reproducible deployments.
   # Update these when you want to pick up upstream fixes.
+  # NOTE: kured release tags have NO "v" prefix (unlike CCM/CSI). The module
+  # interpolates the value verbatim into the release-asset URL
+  # (…/download/<version>/kured-<version>-combined.yaml), so "v1.22.1" builds a
+  # URL that 404s; the "Not Found" body then lands in kured-base.yaml and
+  # kustomize aborts with "must be a directory to be a root".
   hetzner_ccm_version = "v1.33.0" # hcloud cloud controller manager
   hetzner_csi_version = "v2.21.2" # hcloud CSI block-storage driver
-  kured_version       = "v1.22.1" # Kubernetes reboot daemon
+  kured_version       = "1.22.1"  # Kubernetes reboot daemon (no "v" prefix!)
 }
 
 # ── Kubeconfig file ───────────────────────────────────────────────────────────
