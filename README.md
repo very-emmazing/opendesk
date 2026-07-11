@@ -17,7 +17,7 @@ The stack is built with **OpenTofu** (not Terraform), orchestrated by
 | Hetzner Load Balancer (ingress) | `modules/cluster` (`hcloud_load_balancer`) |
 | haproxy-ingress (Deployment, LB Service) | `modules/platform` (`helm_release`) |
 | ClusterIssuer `letsencrypt-dns` + CF token Secret | `modules/platform` (`kubectl_manifest` + `kubernetes_secret_v1`) |
-| Cloudflare DNS (`*.od.heinle.cc`, `od.heinle.cc`) | `modules/platform` (`cloudflare` provider) |
+| Cloudflare DNS (`*.od.heinle.eu.org`, `od.heinle.eu.org`) | `modules/platform` (`cloudflare` provider) |
 | Runtime CSI volume cleanup | `scripts/cleanup-runtime-storage.sh` — before-destroy hook |
 
 **Lifecycle TL;DR:** `mise run up` builds everything from a bare Hetzner
@@ -108,8 +108,8 @@ $EDITOR .mise.local.toml     # fill in the four required values
 | Variable | Where to get it |
 |---|---|
 | `TF_VAR_hcloud_token` | Hetzner Console → Security → API Tokens → Create (Read & Write) |
-| `TF_VAR_cloudflare_api_token` | Cloudflare → My Profile → API Tokens → `Zone.DNS:Edit` scoped to `heinle.cc` |
-| `TF_VAR_cloudflare_zone_id` | Cloudflare → select `heinle.cc` → Overview → Zone ID |
+| `TF_VAR_cloudflare_api_token` | Cloudflare → My Profile → API Tokens → `Zone.DNS:Edit` scoped to `heinle.eu.org` |
+| `TF_VAR_cloudflare_zone_id` | Cloudflare → select `heinle.eu.org` → Overview → Zone ID |
 | `TF_VAR_letsencrypt_email` | Any email for the ACME account |
 
 You also need an SSH key pair (defaults to `~/.ssh/id_ed25519[.pub]`; override
@@ -139,7 +139,7 @@ and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
    Balancer, and writes `kubeconfig.yaml` to the repo root.
 2. **platform** (~3–5 min) — installs haproxy-ingress (LoadBalancer Service
    bound to the LB), the `letsencrypt-dns` ClusterIssuer, and the Cloudflare
-   A records for `*.od.heinle.cc` / `od.heinle.cc`.
+   A records for `*.od.heinle.eu.org` / `od.heinle.eu.org`.
 
 Total: **~10–15 minutes** (~20–25 on the very first run, when the snapshot is
 built).
@@ -199,7 +199,7 @@ export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
 helmfile apply -e dev -n opendesk
 ```
 
-The portal will be reachable at **https://portal.od.heinle.cc** once the
+The portal will be reachable at **https://portal.od.heinle.eu.org** once the
 Let's Encrypt wildcard certificate has been issued (usually 1–2 minutes after
 cert-manager starts the DNS-01 challenge).
 
@@ -207,7 +207,7 @@ cert-manager starts the DNS-01 challenge).
 
 ## Step 5 — Post-portal configuration
 
-Everything below happens **after** `https://portal.od.heinle.cc` loads in the
+Everything below happens **after** `https://portal.od.heinle.eu.org` loads in the
 browser. Nothing here requires touching the IaC.
 
 ### 5.1 Retrieve the auto-generated admin password
@@ -307,7 +307,7 @@ kubectl -n opendesk get pods
 
 Then run through this checklist before declaring the environment ready:
 
-- [ ] Admin login at `https://portal.od.heinle.cc`
+- [ ] Admin login at `https://portal.od.heinle.eu.org`
 - [ ] Test-user login — SSO flows to each tile without a second password prompt
 - [ ] Nextcloud: file upload and download
 - [ ] Element: send a chat message
@@ -319,9 +319,9 @@ Then run through this checklist before declaring the environment ready:
 
 | Topic | What |
 |---|---|
-| **External IdP** | Federate Keycloak with Azure AD / Okta via OIDC or SAML. Keycloak admin console: `https://keycloak.od.heinle.cc/admin` (user: `kcadmin`, password in the `ums-keycloak` pod env). |
+| **External IdP** | Federate Keycloak with Azure AD / Okta via OIDC or SAML. Keycloak admin console: `https://keycloak.od.heinle.eu.org/admin` (user: `kcadmin`, password in the `ums-keycloak` pod env). |
 | **Matrix federation** | Set `functional.matrix.federation.enabled: true` in helmfile values to allow Element users to chat across Matrix servers. |
-| **Separate mail domain** | By default addresses are `user@od.heinle.cc`. A dedicated `mail.od.heinle.cc` subdomain can be configured for outbound mail identity. |
+| **Separate mail domain** | By default addresses are `user@od.heinle.eu.org`. A dedicated `mail.od.heinle.eu.org` subdomain can be configured for outbound mail identity. |
 | **Monitoring** | openDesk exposes Prometheus metrics. Add a Prometheus + Grafana stack separately; nothing is wired up by default. |
 | **Backups** | All state lives in hcloud-volumes PVCs. Set up snapshot schedules in the Hetzner console or deploy Velero before going beyond eval. |
 
@@ -388,8 +388,8 @@ Manual equivalent, if you prefer doing it by hand:
 | Terragrunt ~ 1.1 | Installed by mise; orchestrates the units + lifecycle hooks |
 | Packer + jq | Installed by mise; used by the automatic snapshot build / cleanup scripts |
 | Hetzner Cloud account | **Dedicated project** recommended; API token with Read & Write scope |
-| Cloudflare account | Zone `heinle.cc` managed in Cloudflare |
-| Cloudflare API token | Scope: `Zone.DNS:Edit` on `heinle.cc` only |
+| Cloudflare account | Zone `heinle.eu.org` managed in Cloudflare |
+| Cloudflare API token | Scope: `Zone.DNS:Edit` on `heinle.eu.org` only |
 | SSH key pair | Used by the module to bootstrap k3s via cloud-init |
 | openDesk Helmfile repo | Cloned separately — not part of this repo |
 
@@ -432,8 +432,8 @@ as environment variables automatically.
 | Setting | Source | Default | Description |
 |---|---|---|---|
 | `TF_VAR_hcloud_token` | env | — | Hetzner Cloud API token (secret) |
-| `TF_VAR_cloudflare_api_token` | env | — | Cloudflare token, Zone.DNS:Edit on heinle.cc (secret) |
-| `TF_VAR_cloudflare_zone_id` | env | — | Cloudflare Zone ID for heinle.cc |
+| `TF_VAR_cloudflare_api_token` | env | — | Cloudflare token, Zone.DNS:Edit on heinle.eu.org (secret) |
+| `TF_VAR_cloudflare_zone_id` | env | — | Cloudflare Zone ID for heinle.eu.org |
 | `TF_VAR_letsencrypt_email` | env | — | Email for the ACME account |
 | `ssh_public_key_path` | env (optional) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
 | `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
@@ -443,8 +443,8 @@ as environment variables automatically.
 | `agent_count` | root.hcl | `3` | Number of worker nodes |
 | `lb_type` | root.hcl | `lb11` | Hetzner Load Balancer type for ingress |
 | `location` | root.hcl | `nbg1` | Hetzner datacenter (Nuremberg) |
-| `base_domain` | root.hcl | `od.heinle.cc` | Base domain for openDesk |
-| `cloudflare_zone_name` | root.hcl | `heinle.cc` | Cloudflare zone root domain |
+| `base_domain` | root.hcl | `od.heinle.eu.org` | Base domain for openDesk |
+| `cloudflare_zone_name` | root.hcl | `heinle.eu.org` | Cloudflare zone root domain |
 | `firewall_ssh_source` | env (optional) | `["0.0.0.0/0","::/0"]` | CIDRs allowed to reach SSH (22). Restrict to your IP. |
 | `firewall_kube_api_source` | env (optional) | `["0.0.0.0/0","::/0"]` | CIDRs allowed to reach the Kubernetes API (6443). |
 | `enable_automatic_upgrades` | env (optional) | `false` | Automatic k3s/OS upgrades + kured reboots. Off for eval. |
@@ -577,7 +577,7 @@ devices) correctly handle this.
 
 ### Why DNS-01 and not HTTP-01?
 
-Let's Encrypt only issues wildcard certificates (`*.od.heinle.cc`) via DNS-01.
+Let's Encrypt only issues wildcard certificates (`*.od.heinle.eu.org`) via DNS-01.
 HTTP-01 is limited to exact hostnames.
 
 ### Why is `proxied = false` on Cloudflare records?

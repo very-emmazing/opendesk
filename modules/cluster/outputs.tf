@@ -38,13 +38,18 @@ output "network_id" {
 }
 
 output "lb_id" {
-  description = "ID of the Hetzner Load Balancer. The platform module passes this to haproxy-ingress via the load-balancer.hetzner.cloud/id Service annotation."
+  description = "ID of the Hetzner Load Balancer. The platform module passes this to haproxy-ingress via the load-balancer.hetzner.cloud/name Service annotation."
   value       = hcloud_load_balancer.ingress.id
 }
 
 output "lb_ipv4" {
-  description = "Public IPv4 address of the Hetzner Load Balancer. DNS records for *.od.heinle.cc and od.heinle.cc point here."
+  description = "Public IPv4 address of the Hetzner Load Balancer. DNS records for *.od.heinle.eu.org and od.heinle.eu.org point here."
   value       = hcloud_load_balancer.ingress.ipv4
+}
+
+output "lb_name" {
+  description = "Name of the Hetzner Load Balancer. The platform module passes this to haproxy-ingress via the load-balancer.hetzner.cloud/name annotation so the Hetzner CCM ADOPTS this pre-provisioned LB (CCM matches existing LBs by name, not id)."
+  value       = hcloud_load_balancer.ingress.name
 }
 
 output "cluster_name" {
