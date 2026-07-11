@@ -14,10 +14,10 @@ terraform {
   required_version = ">= 1.10.1"
 
   required_providers {
-    # Hetzner Cloud: minimum 1.59.0 required by kube-hetzner v2.19+
+    # Hetzner Cloud: minimum 1.62.0 required by kube-hetzner v3.
     hcloud = {
       source  = "hetznercloud/hcloud"
-      version = ">= 1.59.0, < 2.0.0"
+      version = ">= 1.62.0, < 2.0.0"
     }
 
     local = {
