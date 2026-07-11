@@ -38,8 +38,8 @@ resources would be unmaintainable.
 .
 ├── .mise.toml                  # pinned toolchain + the `up` / `down` lifecycle tasks
 ├── .mise.local.toml.example    # template for TF_VAR_* secrets (copy to .mise.local.toml)
-├── terragrunt.hcl              # root Terragrunt config: tofu binary, state backend, common inputs
-├── .github/workflows/          # CI: fmt + `terragrunt run-all validate` (validate.yml)
+├── root.hcl                    # root Terragrunt config: tofu binary, state backend, common inputs
+├── .github/workflows/          # CI: fmt + `terragrunt run --all validate` (validate.yml)
 ├── packer/                     # MicroOS snapshot template (built automatically when missing)
 ├── scripts/
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
@@ -61,7 +61,7 @@ In a single state this forces the awkward two-phase
 
 Splitting into a `cluster` unit and a `platform` unit, with the platform unit
 declaring a Terragrunt `dependency "cluster"`, removes that entirely:
-`terragrunt run-all apply` builds the cluster first, then feeds its outputs
+`terragrunt run --all apply` builds the cluster first, then feeds its outputs
 (API endpoint + credentials, Load Balancer ID/IP) straight into the platform
 unit's providers. **This dependency-ordering is exactly where Terragrunt earns
 its place** — a single unit would gain nothing from it.
@@ -116,7 +116,7 @@ You also need an SSH key pair (defaults to `~/.ssh/id_ed25519[.pub]`; override
 with `TF_VAR_ssh_public_key_path` / `TF_VAR_ssh_private_key_path` in `.mise.local.toml`).
 
 Non-secret tunables (cluster name, location, node sizes, LB type, base domain)
-live centrally in [`terragrunt.hcl`](./terragrunt.hcl) — edit them there.
+live centrally in [`root.hcl`](./root.hcl) — edit them there.
 
 ## Step 2 — Build the whole stack with one command
 
@@ -125,7 +125,7 @@ mise run up
 ```
 
 That's it — the build is fully automatic. `mise run up` runs
-`terragrunt run-all apply --terragrunt-non-interactive` scoped to `live/`,
+`terragrunt --non-interactive --working-dir live run --all -- apply`,
 and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
 
 0. **MicroOS snapshot check** (`scripts/ensure-microos-snapshot.sh`) — the
@@ -144,9 +144,9 @@ and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
 Total: **~10–15 minutes** (~20–25 on the very first run, when the snapshot is
 built).
 
-To review plans interactively instead, run `terragrunt run-all apply` yourself
-and confirm each prompt. To work on a single unit, `cd` into it and use plain
-Terragrunt:
+To review plans interactively instead, run
+`terragrunt --working-dir live run --all -- apply` yourself and confirm each
+prompt. To work on a single unit, `cd` into it and use plain Terragrunt:
 
 ```bash
 cd live/cluster   && terragrunt apply
@@ -154,7 +154,7 @@ cd live/platform  && terragrunt apply
 ```
 
 > Planning the **platform** unit before the cluster exists requires the cluster
-> to be applied first (its providers need a live API). `run-all apply` handles
+> to be applied first (its providers need a live API). `run --all apply` handles
 > this ordering for you. For a from-scratch dry run, apply `cluster` first,
 > then `terragrunt plan` the platform unit.
 
@@ -333,8 +333,8 @@ Then run through this checklist before declaring the environment ready:
 mise run down
 ```
 
-`mise run down` runs `terragrunt run-all destroy --terragrunt-non-interactive`
-scoped to `live/`, tearing the units down in reverse dependency order
+`mise run down` runs `terragrunt --non-interactive --working-dir live run --all
+-- destroy`, tearing the units down in reverse dependency order
 (platform → cluster).
 A `before_hook` on the cluster unit (`scripts/cleanup-runtime-storage.sh`)
 solves the classic orphaned-volume trap automatically:
@@ -374,7 +374,7 @@ Manual equivalent, if you prefer doing it by hand:
 
 ```bash
 ./scripts/cleanup-runtime-storage.sh              # or --with-snapshot
-(cd live && terragrunt run-all destroy)           # platform first, then cluster
+(cd live && terragrunt run --all -- destroy)      # platform first, then cluster
 ```
 
 ---
@@ -385,7 +385,7 @@ Manual equivalent, if you prefer doing it by hand:
 |---|---|
 | mise | Provisions the pinned toolchain (`mise install`) |
 | OpenTofu ≥ 1.10.1 | Installed by mise; driven by Terragrunt (`terraform_binary = "tofu"`) |
-| Terragrunt ~ 0.67 | Installed by mise; orchestrates the units + lifecycle hooks |
+| Terragrunt ~ 1.1 | Installed by mise; orchestrates the units + lifecycle hooks |
 | Packer + jq | Installed by mise; used by the automatic snapshot build / cleanup scripts |
 | Hetzner Cloud account | **Dedicated project** recommended; API token with Read & Write scope |
 | Cloudflare account | Zone `heinle.cc` managed in Cloudflare |
@@ -408,7 +408,7 @@ provide 24 vCPU / 48 GB — roughly 2× the minimum, with comfortable headroom f
 all 35+ openDesk services. The control-plane node runs only k3s system
 components and does not contribute to workload capacity.
 
-Adjust `agent_count` or `agent_type` in [`terragrunt.hcl`](./terragrunt.hcl) if
+Adjust `agent_count` or `agent_type` in [`root.hcl`](./root.hcl) if
 you need more or less capacity. Hetzner's shared-x86 line for reference:
 `cx23` = 2 vCPU / 4 GB, `cx33` = 4 / 8, `cx43` = 8 / 16, `cx53` = 16 / 32.
 **Keep total agent RAM at 32 GB or more** — e.g. 2 × `cx43` (16 vCPU / 32 GB)
@@ -424,7 +424,7 @@ rules that reject any value starting with `cax`.
 
 ## Configuration reference
 
-Common, non-secret tunables are set in [`terragrunt.hcl`](./terragrunt.hcl);
+Common, non-secret tunables are set in [`root.hcl`](./root.hcl);
 secrets and account-specific values are set in `.mise.local.toml` (see
 [`.mise.local.toml.example`](./.mise.local.toml.example)), which mise injects
 as environment variables automatically.
@@ -437,14 +437,14 @@ as environment variables automatically.
 | `TF_VAR_letsencrypt_email` | env | — | Email for the ACME account |
 | `ssh_public_key_path` | env (optional) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
 | `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
-| `cluster_name` | terragrunt.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
-| `control_plane_type` | terragrunt.hcl | `cx23` | Control-plane server type (x86 only) |
-| `agent_type` | terragrunt.hcl | `cx43` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
-| `agent_count` | terragrunt.hcl | `3` | Number of worker nodes |
-| `lb_type` | terragrunt.hcl | `lb11` | Hetzner Load Balancer type for ingress |
-| `location` | terragrunt.hcl | `nbg1` | Hetzner datacenter (Nuremberg) |
-| `base_domain` | terragrunt.hcl | `od.heinle.cc` | Base domain for openDesk |
-| `cloudflare_zone_name` | terragrunt.hcl | `heinle.cc` | Cloudflare zone root domain |
+| `cluster_name` | root.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
+| `control_plane_type` | root.hcl | `cx23` | Control-plane server type (x86 only) |
+| `agent_type` | root.hcl | `cx43` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
+| `agent_count` | root.hcl | `3` | Number of worker nodes |
+| `lb_type` | root.hcl | `lb11` | Hetzner Load Balancer type for ingress |
+| `location` | root.hcl | `nbg1` | Hetzner datacenter (Nuremberg) |
+| `base_domain` | root.hcl | `od.heinle.cc` | Base domain for openDesk |
+| `cloudflare_zone_name` | root.hcl | `heinle.cc` | Cloudflare zone root domain |
 | `firewall_ssh_source` | env (optional) | `["0.0.0.0/0","::/0"]` | CIDRs allowed to reach SSH (22). Restrict to your IP. |
 | `firewall_kube_api_source` | env (optional) | `["0.0.0.0/0","::/0"]` | CIDRs allowed to reach the Kubernetes API (6443). |
 | `enable_automatic_upgrades` | env (optional) | `false` | Automatic k3s/OS upgrades + kured reboots. Off for eval. |
@@ -483,8 +483,8 @@ lives for weeks and should self-patch, set `TF_VAR_enable_automatic_upgrades =
 every push and pull request. It installs the pinned toolchain with mise and
 checks:
 
-- `tofu fmt` and `terragrunt hclfmt` formatting;
-- `terragrunt run-all validate` across both units.
+- `tofu fmt` and `terragrunt hcl fmt` formatting;
+- `terragrunt run --all validate` across both units.
 
 Validation is fully offline: the platform unit validates against the mock
 cluster outputs in [`live/platform/terragrunt.hcl`](./live/platform/terragrunt.hcl),
@@ -499,7 +499,7 @@ so CI never touches a real Hetzner or Cloudflare account and needs no secrets.
 OpenTofu is the open-source, community-governed fork of Terraform under the
 Linux Foundation, MPL-licensed without the BUSL restrictions. The configuration
 is otherwise compatible; Terragrunt is told to invoke the `tofu` binary via
-`terraform_binary = "tofu"` in [`terragrunt.hcl`](./terragrunt.hcl).
+`terraform_binary = "tofu"` in [`root.hcl`](./root.hcl).
 
 ### Why Terragrunt (and only here)?
 
