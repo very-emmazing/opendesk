@@ -57,6 +57,10 @@ module "kube_hetzner" {
       labels      = []
       taints      = []
       count       = 1
+      # v3 defaults a FRESH nodepool's OS to leapmicro (locals.tf:
+      # *_nodepool_default_os). Pin microos to match the MicroOS snapshot our
+      # Packer build produces (scripts/ensure-microos-snapshot.sh).
+      os = "microos"
     }
   ]
 
@@ -73,6 +77,8 @@ module "kube_hetzner" {
       labels      = []
       taints      = []
       count       = var.agent_count # default: 3
+      # v3 defaults a FRESH nodepool's OS to leapmicro; pin microos (see above).
+      os = "microos"
     }
   ]
 
