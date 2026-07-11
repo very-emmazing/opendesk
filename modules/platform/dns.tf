@@ -21,18 +21,19 @@ locals {
   # individual node IPs or rescheduling events.
   ingress_ip = var.lb_ipv4
 
-  # Derive the subdomain label relative to the Cloudflare zone.
-  # Example: base_domain="od.heinle.cc", zone="heinle.cc" → subdomain="od"
-  # Cloudflare appends the zone name automatically; record names must be
-  # relative (e.g. "od", not "od.heinle.cc").
-  subdomain = trimsuffix(var.base_domain, ".${var.cloudflare_zone_name}")
+  # Record names are written as full FQDNs. The Cloudflare v5 provider accepts
+  # either a zone-relative label or a full name; using the FQDN removes any
+  # ambiguity about the provider appending the zone. The record still belongs
+  # to the zone selected by var.cloudflare_zone_id.
+  apex_fqdn     = var.base_domain        # e.g. od.heinle.cc
+  wildcard_fqdn = "*.${var.base_domain}" # e.g. *.od.heinle.cc
 }
 
 # Wildcard A record: *.od.heinle.cc → LB IP
 # Catches all openDesk sub-services: portal.od.heinle.cc, mail.od.heinle.cc, etc.
-resource "cloudflare_record" "wildcard" {
+resource "cloudflare_dns_record" "wildcard" {
   zone_id = var.cloudflare_zone_id
-  name    = "*.${local.subdomain}"
+  name    = local.wildcard_fqdn
   content = local.ingress_ip
   type    = "A"
   proxied = false
@@ -41,9 +42,9 @@ resource "cloudflare_record" "wildcard" {
 
 # Apex A record: od.heinle.cc → LB IP
 # Required for the openDesk portal to be reachable at the bare base domain.
-resource "cloudflare_record" "apex" {
+resource "cloudflare_dns_record" "apex" {
   zone_id = var.cloudflare_zone_id
-  name    = local.subdomain
+  name    = local.apex_fqdn
   content = local.ingress_ip
   type    = "A"
   proxied = false
