@@ -39,6 +39,7 @@ resources would be unmaintainable.
 ├── .mise.toml                  # pinned toolchain + the `up` / `down` lifecycle tasks
 ├── .mise.local.toml.example    # template for TF_VAR_* secrets (copy to .mise.local.toml)
 ├── terragrunt.hcl              # root Terragrunt config: tofu binary, state backend, common inputs
+├── .github/workflows/          # CI: fmt + `terragrunt run-all validate` (validate.yml)
 ├── packer/                     # MicroOS snapshot template (built automatically when missing)
 ├── scripts/
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
@@ -510,9 +511,11 @@ monolithic module — that would add indirection without benefit.
 
 ### Why mise for tooling?
 
-Pinning OpenTofu, Terragrunt, kubectl, helm and helmfile in `.mise.toml` gives
-every contributor and CI runner byte-identical tool versions with a single
-`mise install`, instead of "works on my machine" version drift.
+Pinning the whole toolchain — OpenTofu, Terragrunt, Packer, kubectl, helm,
+helmfile and jq — in `.mise.toml` gives every contributor and CI runner
+byte-identical tool versions with a single `mise install`, instead of "works on
+my machine" version drift. The same file also defines the `up` / `down` /
+`down-full` lifecycle tasks (`mise run …`).
 
 ### Why haproxy-ingress with Deployment + Hetzner Load Balancer?
 
