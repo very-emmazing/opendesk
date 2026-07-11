@@ -2,6 +2,10 @@
 
 Guidance for running commands in this repo.
 
+## Commits
+
+One commit per fixed issue or implemented feature. Never mix two unrelated changes in one commit (e.g. a bug fix and a config/domain change belong in separate commits, on separate branches/PRs when they are independent).
+
 ## Running Terragrunt / OpenTofu
 
 Steps required to successfully run `terragrunt` commands here (each was a real failure mode — do them in order):
