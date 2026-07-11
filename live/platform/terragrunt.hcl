@@ -49,7 +49,7 @@ dependency "cluster" {
       +yongmwCIQCejt9UeYhk4/CjSXdQX/KUcuSo7WpdZAb/u9n8tOKQEA==
       -----END CERTIFICATE-----
     PEM
-    kube_client_certificate = <<-PEM
+    kube_client_certificate     = <<-PEM
       -----BEGIN CERTIFICATE-----
       MIIBdDCCARmgAwIBAgIUYPPIn0nsMNw1pE/eNf12sw2WwXMwCgYIKoZIzj0EAwIw
       DzENMAsGA1UEAwwEbW9jazAeFw0yNjA2MjExOTQ3MDZaFw0zNjA2MTgxOTQ3MDZa
@@ -61,18 +61,18 @@ dependency "cluster" {
       +yongmwCIQCejt9UeYhk4/CjSXdQX/KUcuSo7WpdZAb/u9n8tOKQEA==
       -----END CERTIFICATE-----
     PEM
-    kube_client_key = <<-PEM
+    kube_client_key             = <<-PEM
       -----BEGIN PRIVATE KEY-----
       MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQga1HP3LDAh8RYvRNh
       8NdpopEWEqIOIVYh9AnjnLfviSKhRANCAARFobFpD4PfA3v7ecXgRaw9Au/eFb5R
       BYvJ6DgGELOZrG1PbH0ztObrMSplSXyrXczK/DA1UIHrdNK+yCY0tVjb
       -----END PRIVATE KEY-----
     PEM
-    network_id      = "0"
-    lb_id           = "0"
-    lb_ipv4         = "203.0.113.1" # TEST-NET-3 placeholder
-    cluster_name    = "opendesk-eval"
-    kubeconfig_path = "/tmp/kubeconfig.yaml"
+    network_id                  = "0"
+    lb_id                       = "0"
+    lb_ipv4                     = "203.0.113.1" # TEST-NET-3 placeholder
+    cluster_name                = "opendesk-eval"
+    kubeconfig_path             = "/tmp/kubeconfig.yaml"
   }
 }
 

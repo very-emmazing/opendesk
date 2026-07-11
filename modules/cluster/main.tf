@@ -114,6 +114,20 @@ module "kube_hetzner" {
   # not reproducible.
   enable_cert_manager  = true
   cert_manager_version = "v1.21.0"
+
+  # ── Firewall exposure ──────────────────────────────────────────────────────
+  # Restrict SSH and the Kubernetes API to the operator's network by setting
+  # var.firewall_ssh_source / var.firewall_kube_api_source. Both default to
+  # open (the module default) so behaviour is unchanged until you lock them
+  # down. See the variable descriptions for the caveats around 6443 access.
+  firewall_ssh_source      = var.firewall_ssh_source
+  firewall_kube_api_source = var.firewall_kube_api_source
+
+  # ── Automatic upgrades ─────────────────────────────────────────────────────
+  # Off by default for an ephemeral eval so a node never reboots mid-demo.
+  # Flip var.enable_automatic_upgrades to true for long-lived clusters.
+  automatically_upgrade_k3s = var.enable_automatic_upgrades
+  automatically_upgrade_os  = var.enable_automatic_upgrades
 }
 
 # ── Kubeconfig file ───────────────────────────────────────────────────────────

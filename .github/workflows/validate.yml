@@ -1,0 +1,66 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# CI — format + validate the OpenTofu / Terragrunt configuration
+#
+# Runs on every push and pull request. It does NOT touch any real cloud account:
+# formatting and validation are offline checks, and the platform unit validates
+# against the mock cluster outputs declared in live/platform/terragrunt.hcl
+# (mock_outputs_allowed_terraform_commands includes "validate"). The TF_VAR_*
+# values below are dummies purely so provider initialisation has non-empty
+# inputs — no API calls are made.
+#
+# The whole toolchain (opentofu, terragrunt, …) comes from .mise.toml, so CI
+# uses byte-identical versions to every contributor's machine.
+# ═════════════════════════════════════════════════════════════════════════════
+name: validate
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+# Cancel superseded runs on the same ref to save minutes.
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fmt-and-validate:
+    runs-on: ubuntu-latest
+    env:
+      # Dummy values — validate/fmt never call the providers' APIs. Real
+      # secrets live in .mise.local.toml locally and are never needed in CI.
+      TF_VAR_hcloud_token: "dummy-token-for-validate"
+      TF_VAR_cloudflare_api_token: "dummy-token-for-validate"
+      TF_VAR_cloudflare_zone_id: "0123456789abcdef0123456789abcdef"
+      TF_VAR_letsencrypt_email: "ci@example.com"
+      # The kube-hetzner module reads the SSH key content with file(); point at
+      # keys generated in the workflow so plan-time file() calls resolve.
+      TF_VAR_ssh_public_key_path: "/tmp/ci_ed25519.pub"
+      TF_VAR_ssh_private_key_path: "/tmp/ci_ed25519"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate throwaway SSH key (for file() reads at plan time)
+        run: ssh-keygen -t ed25519 -N "" -f /tmp/ci_ed25519 -q
+
+      - name: Install pinned toolchain with mise
+        uses: jdx/mise-action@v2
+        with:
+          # Only the IaC binaries are needed for CI; skip packer/kubectl/etc.
+          install_args: "opentofu terragrunt"
+          cache: true
+
+      - name: Check OpenTofu formatting
+        run: tofu fmt -check -recursive -diff
+
+      - name: Check Terragrunt HCL formatting
+        run: terragrunt hclfmt --terragrunt-check --terragrunt-diff
+
+      - name: Validate all units
+        # run-all validate resolves the cluster→platform dependency and uses the
+        # platform unit's mock outputs, so no live cluster is required.
+        run: terragrunt run-all validate --terragrunt-non-interactive --terragrunt-working-dir live

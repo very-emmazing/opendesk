@@ -39,6 +39,7 @@ resources would be unmaintainable.
 ├── .mise.toml                  # pinned toolchain + the `up` / `down` lifecycle tasks
 ├── .mise.local.toml.example    # template for TF_VAR_* secrets (copy to .mise.local.toml)
 ├── terragrunt.hcl              # root Terragrunt config: tofu binary, state backend, common inputs
+├── .github/workflows/          # CI: fmt + `terragrunt run-all validate` (validate.yml)
 ├── packer/                     # MicroOS snapshot template (built automatically when missing)
 ├── scripts/
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
@@ -444,6 +445,50 @@ as environment variables automatically.
 | `location` | terragrunt.hcl | `nbg1` | Hetzner datacenter (Nuremberg) |
 | `base_domain` | terragrunt.hcl | `od.heinle.cc` | Base domain for openDesk |
 | `cloudflare_zone_name` | terragrunt.hcl | `heinle.cc` | Cloudflare zone root domain |
+| `firewall_ssh_source` | env (optional) | `["0.0.0.0/0","::/0"]` | CIDRs allowed to reach SSH (22). Restrict to your IP. |
+| `firewall_kube_api_source` | env (optional) | `["0.0.0.0/0","::/0"]` | CIDRs allowed to reach the Kubernetes API (6443). |
+| `enable_automatic_upgrades` | env (optional) | `false` | Automatic k3s/OS upgrades + kured reboots. Off for eval. |
+
+---
+
+## Hardening the eval cluster
+
+The defaults keep the workflow friction-free, but two knobs are worth setting
+for anything beyond a throwaway smoke test:
+
+**Restrict SSH and the Kubernetes API.** By default the kube-hetzner module
+opens ports 22 and 6443 to the whole Internet. Lock them to your operator IP by
+adding to `.mise.local.toml`:
+
+```toml
+TF_VAR_firewall_ssh_source      = '["203.0.113.7/32"]'
+TF_VAR_firewall_kube_api_source = '["203.0.113.7/32"]'
+```
+
+> The kube-API list must include **every** host that runs `terragrunt` against
+> the platform unit (its kubernetes/helm/kubectl providers connect to 6443). If
+> your IP is dynamic, or you apply from CI, either widen the CIDR or leave 6443
+> open.
+
+**Automatic upgrades** are off by default (`enable_automatic_upgrades = false`)
+so a node never reboots mid-demo on a short-lived eval. For a cluster that
+lives for weeks and should self-patch, set `TF_VAR_enable_automatic_upgrades =
+"true"`.
+
+---
+
+## Continuous integration
+
+[`.github/workflows/validate.yml`](./.github/workflows/validate.yml) runs on
+every push and pull request. It installs the pinned toolchain with mise and
+checks:
+
+- `tofu fmt` and `terragrunt hclfmt` formatting;
+- `terragrunt run-all validate` across both units.
+
+Validation is fully offline: the platform unit validates against the mock
+cluster outputs in [`live/platform/terragrunt.hcl`](./live/platform/terragrunt.hcl),
+so CI never touches a real Hetzner or Cloudflare account and needs no secrets.
 
 ---
 
@@ -466,9 +511,11 @@ monolithic module — that would add indirection without benefit.
 
 ### Why mise for tooling?
 
-Pinning OpenTofu, Terragrunt, kubectl, helm and helmfile in `.mise.toml` gives
-every contributor and CI runner byte-identical tool versions with a single
-`mise install`, instead of "works on my machine" version drift.
+Pinning the whole toolchain — OpenTofu, Terragrunt, Packer, kubectl, helm,
+helmfile and jq — in `.mise.toml` gives every contributor and CI runner
+byte-identical tool versions with a single `mise install`, instead of "works on
+my machine" version drift. The same file also defines the `up` / `down` /
+`down-full` lifecycle tasks (`mise run …`).
 
 ### Why haproxy-ingress with Deployment + Hetzner Load Balancer?
 

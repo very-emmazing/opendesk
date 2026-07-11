@@ -45,6 +45,18 @@ resource "helm_release" "haproxy_ingress" {
         kind: Deployment
         replicaCount: 2
 
+        # Resource requests/limits so the scheduler can place the ingress pods
+        # sanely and they cannot be starved (or OOM-kill neighbours) on a
+        # RAM-tight cluster. Requests are the guaranteed floor; limits cap
+        # bursts. Sized for an eval ingress fronting all openDesk services.
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: "1"
+            memory: 512Mi
+
         # Register haproxy as the cluster-wide default IngressClass.
         # openDesk Ingress objects do not set an ingressClassName annotation;
         # they rely on there being exactly one default class.

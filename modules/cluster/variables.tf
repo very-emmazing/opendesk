@@ -94,3 +94,40 @@ variable "kubeconfig_path" {
   type        = string
   default     = "kubeconfig.yaml"
 }
+
+# ── Firewall exposure ─────────────────────────────────────────────────────────
+# kube-hetzner opens SSH (22) and the Kubernetes API (6443) to the whole
+# Internet by default (["0.0.0.0/0", "::/0"]). For an eval cluster driven from
+# one operator's machine, restrict these to that machine's public IP. Setting
+# both to a /32 (+ /128) removes the two largest exposed attack surfaces.
+#
+#   TF_VAR_firewall_ssh_source='["203.0.113.7/32"]'
+#   TF_VAR_firewall_kube_api_source='["203.0.113.7/32"]'
+#
+# The kube-API list MUST include every source that runs Terragrunt against the
+# platform unit (the kubernetes/helm/kubectl providers connect to 6443). If you
+# apply from CI with a dynamic runner IP, leave the API open or add the runner
+# egress range. The default preserves the module's open behaviour so nothing
+# breaks until you deliberately lock it down.
+variable "firewall_ssh_source" {
+  description = "CIDR list allowed to reach SSH (port 22) on the nodes. Defaults to open; set to your operator IP (e.g. [\"203.0.113.7/32\"]) to lock it down."
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+variable "firewall_kube_api_source" {
+  description = "CIDR list allowed to reach the Kubernetes API (port 6443). Defaults to open; must include every host that runs Terragrunt against the platform unit."
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+# ── Automatic upgrades ────────────────────────────────────────────────────────
+# kube-hetzner enables automatic k3s and OS upgrades by default, and kured
+# reboots nodes to apply kernel updates. On a short-lived eval cluster an
+# unattended reboot mid-demo is disruptive and buys little, so this defaults to
+# false. Set true for clusters that live for weeks and should self-patch.
+variable "enable_automatic_upgrades" {
+  description = "Enable kube-hetzner's automatic k3s + OS upgrades (and the kured reboots that apply them). Defaults to false — recommended off for an ephemeral eval, on for long-lived clusters."
+  type        = bool
+  default     = false
+}
