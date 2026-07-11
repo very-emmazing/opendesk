@@ -42,3 +42,14 @@ TF_VAR_letsencrypt_email = "you@example.com"
 # TF_VAR_location = "fsn1"
 # TF_VAR_ssh_public_key_path = "~/.ssh/id_ed25519.pub"
 # TF_VAR_ssh_private_key_path = "~/.ssh/id_ed25519"
+
+# ── Hardening (recommended for anything beyond a throwaway eval) ───────────────
+# Restrict SSH (22) and the Kubernetes API (6443) to your operator IP. The
+# kube-API list must include every host that runs terragrunt against the
+# platform unit. Values are JSON arrays of CIDRs (mind the single quotes).
+# TF_VAR_firewall_ssh_source      = '["203.0.113.7/32"]'
+# TF_VAR_firewall_kube_api_source = '["203.0.113.7/32"]'
+
+# Enable automatic k3s/OS upgrades + kured reboots (off by default so a node
+# never reboots mid-demo on a short-lived eval). Turn on for long-lived clusters.
+# TF_VAR_enable_automatic_upgrades = "true"
