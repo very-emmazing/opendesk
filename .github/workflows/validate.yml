@@ -44,6 +44,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The lifecycle scripts run as Terragrunt hooks and via mise tasks, so
+      # lint them alongside the IaC. shellcheck is preinstalled on
+      # ubuntu-latest runners — no extra toolchain needed.
+      - name: Shellcheck lifecycle scripts
+        run: shellcheck scripts/*.sh
+
       - name: Generate throwaway SSH key (for file() reads at plan time)
         run: ssh-keygen -t ed25519 -N "" -f /tmp/ci_ed25519 -q
 

@@ -1,10 +1,11 @@
 # ═════════════════════════════════════════════════════════════════════════════
 # cert-manager configuration
 #
-# cert-manager itself is installed by kube-hetzner's kustomization step via
-# a k3s HelmChart CRD (version: "*", latest stable). This module only
-# configures the DNS-01 ClusterIssuer and the Cloudflare API token Secret
-# that cert-manager needs to complete ACME challenges.
+# cert-manager itself is installed by kube-hetzner (enable_cert_manager, with
+# the version pinned via cert_manager_version in modules/cluster/main.tf for
+# reproducibility). This module only configures the DNS-01 ClusterIssuer and
+# the Cloudflare API token Secret that cert-manager needs to complete ACME
+# challenges.
 #
 # cert-manager manages TLS certificates for all openDesk sub-services.
 # openDesk uses a single wildcard certificate (*.od.heinle.eu.org) issued by

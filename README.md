@@ -2,7 +2,7 @@
 
 Infrastructure-as-Code that provisions an ephemeral multi-node Kubernetes
 cluster on Hetzner Cloud and prepares it as a platform for evaluating
-[openDesk](https://zendis.de/opendesk) (the ZenDiS sovereign workplace suite).
+[openDesk](https://zendis.de/opendesk) (the open workplace suite by ZenDiS).
 
 The stack is built with **OpenTofu** (not Terraform), orchestrated by
 **Terragrunt**, with the whole toolchain pinned via **mise**.
@@ -216,16 +216,19 @@ non-functional, and no notification/password-reset emails are sent. All
 repo's `helmfile/environments/default/opendesk_main.yaml.gotmpl` — cross-check
 the keys against your checked-out version.
 
-Manual equivalent, if you prefer doing it by hand:
+Manual equivalent, if you prefer doing it by hand (`IAC_REPO` is your checkout
+of **this** repository — named `opendesk-deployment` for the clone to avoid
+colliding with this repo's directory name):
 
 ```bash
-git clone https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git
-cd opendesk
+git clone https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git opendesk-deployment
+cd opendesk-deployment
 
+export IAC_REPO="/path/to/this-iac-repo"
 export MASTER_PASSWORD="<choose-a-strong-password>"
-export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
+export KUBECONFIG="${IAC_REPO}/kubeconfig.yaml"
 
-helmfile --state-values-file /path/to/opendesk/opendesk/starter-values.yaml \
+helmfile --state-values-file "${IAC_REPO}/opendesk/starter-values.yaml" \
   apply -e dev -n opendesk
 ```
 
@@ -299,18 +302,12 @@ skipped**: Postfix is disabled, so there is nothing to point at a smarthost.
 Password-reset emails, OpenProject notifications, and calendar invites are
 simply not sent.
 
-To add mail later: re-enable `dovecot`, `postfix` and `clamav` in your
-helmfile environment values, then configure the smarthost. Edit
-`helmfile/environments/default/functional.yaml.gotmpl` in your openDesk repo:
-
-```yaml
-smtp:
-  host: "your-smarthost.example.com"
-  username: "user"
-  password: "secret"
-```
-
-Then reapply: `helmfile apply -e dev -n opendesk`.
+To add mail later: flip `dovecot`, `postfix` and `clamav` to `enabled: true`
+in [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml), add the
+SMTP smarthost credentials to the same file (consult the deployment repo's
+docs and `helmfile/environments/default/opendesk_main.yaml.gotmpl` in your
+checkout for the exact key names — do not edit files under
+`helmfile/environments/default/` itself), then re-run `mise run opendesk`.
 
 ### 5.6 Configure a TURN server for video calls — not applicable to the starter profile
 
@@ -321,20 +318,12 @@ server.
 If you re-enable Jitsi later: Element (chat) and Jitsi (video) both require a
 TURN/STUN server to establish peer-to-peer connections through NAT. Without
 it, video calls fail for most users. This is the single most common reason
-calls don't work on a fresh install. Add TURN details to your helmfile
-functional values:
-
-```yaml
-functional:
-  element:
-    turnServer:
-      host: "turn.your-domain.example.com"
-      port: 3478
-      secret: "your-turn-secret"
-```
-
+calls don't work on a fresh install. Add the TURN server details (host, port,
+shared secret) to [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml)
+alongside `apps.jitsi.enabled: true` — the exact key names are in the
+deployment repo's docs and environment defaults for your checked-out version.
 You can run [coturn](https://github.com/coturn/coturn) on any small VM, or use
-a hosted TURN service, then reapply helmfile.
+a hosted TURN service, then re-run `mise run opendesk`.
 
 ### 5.7 Verify core functionality (smoke test)
 
@@ -365,7 +354,7 @@ reliable once TURN is configured, 5.6) and password-reset email delivery
 | Topic | What |
 |---|---|
 | **External IdP** | Federate Keycloak with Azure AD / Okta via OIDC or SAML. Keycloak admin console: `https://keycloak.od.heinle.eu.org/admin` (user: `kcadmin`, password in the `ums-keycloak` pod env). |
-| **Matrix federation** | Set `functional.matrix.federation.enabled: true` in helmfile values to allow Element users to chat across Matrix servers. |
+| **Matrix federation** | openDesk ships with Matrix federation off. The toggle lives in the deployment repo's environment values (see its docs for the key in your version); set it via `opendesk/starter-values.yaml` to let Element users chat across Matrix servers. |
 | **Separate mail domain** | By default addresses are `user@od.heinle.eu.org`. A dedicated `mail.od.heinle.eu.org` subdomain can be configured for outbound mail identity. |
 | **Monitoring** | openDesk exposes Prometheus metrics. Add a Prometheus + Grafana stack separately; nothing is wired up by default. |
 | **Backups** | All state lives in hcloud-volumes PVCs. Set up snapshot schedules in the Hetzner console or deploy Velero before going beyond eval. |
@@ -480,8 +469,8 @@ as environment variables automatically.
 | `TF_VAR_cloudflare_api_token` | env | — | Cloudflare token, Zone.DNS:Edit on heinle.eu.org (secret) |
 | `TF_VAR_cloudflare_zone_id` | env | — | Cloudflare Zone ID for heinle.eu.org |
 | `TF_VAR_letsencrypt_email` | env | — | Email for the ACME account |
-| `ssh_public_key_path` | env (optional) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
-| `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
+| `ssh_public_key_path` | root.hcl (env override) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
+| `ssh_private_key_path` | root.hcl (env override) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
 | `cluster_name` | root.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
 | `control_plane_type` | root.hcl | `cx23` | Control-plane server type (x86 only) |
 | `agent_type` | root.hcl | `cx43` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
@@ -606,7 +595,8 @@ Benefits over the single-node DaemonSet approach:
 - **No node firewall changes**: the LB routes via the cluster's private network
   (`use-private-ip: "true"`); ports 80/443 do not need to be open on
   individual nodes.
-- **High availability**: two haproxy replicas across different worker nodes; LB
+- **High availability**: two haproxy replicas (the scheduler normally spreads
+  them across workers, though no hard anti-affinity is enforced); LB
   health-checks remove unhealthy targets automatically.
 
 The `lb11` type costs ~€6/month — a reasonable trade-off for the stability

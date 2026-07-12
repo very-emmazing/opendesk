@@ -12,7 +12,7 @@
 
 [tools]
 # OpenTofu is the IaC engine (NOT Terraform). Terragrunt is configured to drive
-# the `tofu` binary via terraform_binary = "tofu" in terragrunt.hcl.
+# the `tofu` binary via terraform_binary = "tofu" in root.hcl.
 # NOTE: mise's aqua backend requires exact patch versions — fuzzy minor pins
 # (e.g. "1.8") do not resolve. Bump these deliberately when upgrading.
 opentofu = "1.10.10"

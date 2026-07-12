@@ -5,16 +5,15 @@
 # repository (https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk).
 # It is NOT consumed by the IaC in this repo.
 #
-# How to use (README Step 4):
-#   1. Clone the openDesk deployment repository.
-#   2. Merge the `apps:` block below into its
-#      `helmfile/environments/dev/values.yaml.gotmpl`
-#      (customise the dev environment — never edit
-#      `helmfile/environments/default/` or your checkout stops tracking
-#      upstream cleanly).
-#   3. Deploy as usual: `helmfile apply -e dev -n opendesk`.
+# How it is used (README Step 4): `mise run opendesk` (scripts/setup-opendesk.sh)
+# injects this file unmodified via helmfile's `--state-values-file` flag, so
+# the values below override the deployment repo's environment defaults without
+# editing any file inside the clone. To change the profile (e.g. re-enable
+# mail or video chat), flip the toggles here and re-run `mise run opendesk`.
+# Manual equivalent: pass this file yourself —
+#   helmfile --state-values-file <path-to-this-file> apply -e dev -n opendesk
 #
-# Before applying, cross-check the app keys against
+# Before the first deploy, cross-check the app keys against
 # `helmfile/environments/default/opendesk_main.yaml.gotmpl` in the
 # deployment-repo version you checked out — that file is the authoritative
 # list of `apps.<name>.enabled` toggles and may change between releases.
@@ -34,7 +33,7 @@ apps:
   # mail tile is non-functional, and no notification or password-reset
   # emails are sent (OpenProject, Nextcloud, Nubus self-service).
   # To add mail later: re-enable dovecot, postfix and clamav, configure an
-  # SMTP smarthost (README 5.5), and reapply helmfile.
+  # SMTP smarthost (README 5.5), and re-run `mise run opendesk`.
   dovecot:
     enabled: false
   postfix:

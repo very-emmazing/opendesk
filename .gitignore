@@ -3,7 +3,7 @@
 *.tfstate
 *.tfstate.backup
 *.tfstate.lock.info
-# Local backend state directory (Terragrunt writes here — see terragrunt.hcl).
+# Local backend state directory (Terragrunt writes here — see root.hcl).
 state/
 
 # ── Terragrunt ────────────────────────────────────────────────────────────────
