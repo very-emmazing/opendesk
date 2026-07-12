@@ -31,6 +31,9 @@ backend.tf
 # ── Kubeconfig written after cluster creation ─────────────────────────────────
 kubeconfig.yaml
 
+# ── openDesk deployment repo clone (managed by scripts/setup-opendesk.sh) ─────
+.opendesk-deployment/
+
 # ── Crash and debug logs ──────────────────────────────────────────────────────
 crash.log
 crash.*.log

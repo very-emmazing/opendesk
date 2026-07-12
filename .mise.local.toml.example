@@ -25,6 +25,11 @@ TF_VAR_hcloud_token    = "YOUR_HCLOUD_API_TOKEN"
 # Cloudflare API token scoped to Zone.DNS:Edit on heinle.eu.org only.
 TF_VAR_cloudflare_api_token = "YOUR_CLOUDFLARE_API_TOKEN"
 
+# Bootstrap password for all openDesk services, consumed by the openDesk
+# Helmfile via `mise run opendesk` (scripts/setup-opendesk.sh). Choose a
+# strong one; it seeds the initial service credentials.
+MASTER_PASSWORD = "CHOOSE_A_STRONG_PASSWORD"
+
 # ── Account-specific (non-secret) ─────────────────────────────────────────────
 
 # Cloudflare Zone ID for heinle.eu.org.
