@@ -5,19 +5,19 @@ variable "kube_host" {
 }
 
 variable "kube_cluster_ca_certificate" {
-  description = "Base64 PEM cluster CA certificate. Supplied by the cluster module output kube_cluster_ca_certificate."
+  description = "PEM cluster CA certificate (raw PEM, already base64-decoded by kube-hetzner). Supplied by the cluster module output kube_cluster_ca_certificate."
   type        = string
   sensitive   = true
 }
 
 variable "kube_client_certificate" {
-  description = "Base64 PEM client certificate. Supplied by the cluster module output kube_client_certificate."
+  description = "PEM client certificate (raw PEM, already base64-decoded). Supplied by the cluster module output kube_client_certificate."
   type        = string
   sensitive   = true
 }
 
 variable "kube_client_key" {
-  description = "Base64 PEM client private key. Supplied by the cluster module output kube_client_key."
+  description = "PEM client private key (raw PEM, already base64-decoded). Supplied by the cluster module output kube_client_key."
   type        = string
   sensitive   = true
 }

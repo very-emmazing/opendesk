@@ -14,19 +14,19 @@ output "kube_host" {
 }
 
 output "kube_cluster_ca_certificate" {
-  description = "Base64 PEM cluster CA certificate for the Kubernetes API."
+  description = "PEM cluster CA certificate for the Kubernetes API (kube-hetzner outputs it already base64-decoded)."
   value       = module.kube_hetzner.kubeconfig_data.cluster_ca_certificate
   sensitive   = true
 }
 
 output "kube_client_certificate" {
-  description = "Base64 PEM client certificate for authenticating to the Kubernetes API."
+  description = "PEM client certificate for authenticating to the Kubernetes API (already base64-decoded)."
   value       = module.kube_hetzner.kubeconfig_data.client_certificate
   sensitive   = true
 }
 
 output "kube_client_key" {
-  description = "Base64 PEM client private key for authenticating to the Kubernetes API."
+  description = "PEM client private key for authenticating to the Kubernetes API (already base64-decoded)."
   value       = module.kube_hetzner.kubeconfig_data.client_key
   sensitive   = true
 }

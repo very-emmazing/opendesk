@@ -2,7 +2,7 @@
 
 Infrastructure-as-Code that provisions an ephemeral multi-node Kubernetes
 cluster on Hetzner Cloud and prepares it as a platform for evaluating
-[openDesk](https://zendis.de/opendesk) (the ZenDiS sovereign workplace suite).
+[openDesk](https://zendis.de/opendesk) (the open workplace suite by ZenDiS).
 
 The stack is built with **OpenTofu** (not Terraform), orchestrated by
 **Terragrunt**, with the whole toolchain pinned via **mise**.
@@ -469,8 +469,8 @@ as environment variables automatically.
 | `TF_VAR_cloudflare_api_token` | env | — | Cloudflare token, Zone.DNS:Edit on heinle.eu.org (secret) |
 | `TF_VAR_cloudflare_zone_id` | env | — | Cloudflare Zone ID for heinle.eu.org |
 | `TF_VAR_letsencrypt_email` | env | — | Email for the ACME account |
-| `ssh_public_key_path` | env (optional) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
-| `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
+| `ssh_public_key_path` | root.hcl (env override) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
+| `ssh_private_key_path` | root.hcl (env override) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
 | `cluster_name` | root.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
 | `control_plane_type` | root.hcl | `cx23` | Control-plane server type (x86 only) |
 | `agent_type` | root.hcl | `cx43` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
@@ -595,7 +595,8 @@ Benefits over the single-node DaemonSet approach:
 - **No node firewall changes**: the LB routes via the cluster's private network
   (`use-private-ip: "true"`); ports 80/443 do not need to be open on
   individual nodes.
-- **High availability**: two haproxy replicas across different worker nodes; LB
+- **High availability**: two haproxy replicas (the scheduler normally spreads
+  them across workers, though no hard anti-affinity is enforced); LB
   health-checks remove unhealthy targets automatically.
 
 The `lb11` type costs ~€6/month — a reasonable trade-off for the stability
