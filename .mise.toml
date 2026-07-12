@@ -65,3 +65,10 @@ run = [
   "terragrunt --non-interactive --working-dir live run --all -- destroy",
   "./scripts/cleanup-runtime-storage.sh --with-snapshot",
 ]
+
+# Deploys openDesk itself (helmfile, outside the IaC — see the README's
+# architecture decisions). Kept separate from `up` on purpose: a failed
+# 35-chart helmfile apply should not look like an infra failure.
+[tasks.opendesk]
+description = "Deploy openDesk onto the running cluster (starter profile: no video chat, no mail backend)"
+run = "./scripts/setup-opendesk.sh"

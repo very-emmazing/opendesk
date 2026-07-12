@@ -27,8 +27,10 @@ including the runtime-created block volumes that plain `destroy` would orphan.
 **What it does NOT manage:**
 
 openDesk itself is deployed by its own Helmfile in a separate step after the
-infrastructure is up. Wrapping the 35+ openDesk Helm charts in `helm_release`
-resources would be unmaintainable.
+infrastructure is up (`mise run opendesk`, which wraps
+`scripts/setup-opendesk.sh` — see Step 4). Wrapping the 35+ openDesk Helm
+charts in `helm_release` resources would be unmaintainable, so the Helmfile
+step stays outside the IaC; only its invocation is scripted.
 
 ---
 
@@ -43,7 +45,8 @@ resources would be unmaintainable.
 ├── packer/                     # MicroOS snapshot template (built automatically when missing)
 ├── scripts/
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
-│   └── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
+│   ├── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
+│   └── setup-opendesk.sh            # `mise run opendesk`: clone deployment repo + helmfile apply
 ├── opendesk/
 │   └── starter-values.yaml     # helmfile values fragment: video chat + mail backend disabled
 ├── modules/
@@ -183,35 +186,48 @@ kubectl -n haproxy-ingress get svc
 
 ## Step 4 — Deploy openDesk
 
-> **This is a manual step — the IaC intentionally stops here.**
 > openDesk ships as a Helmfile orchestrating 35+ Helm charts with its own
-> environment layering; the IaC does not touch it.
+> environment layering; the IaC intentionally does not manage it. Its
+> deployment is scripted separately in `scripts/setup-opendesk.sh`.
 
 ```bash
-# Clone the openDesk deployment repository
-# (Verify the canonical URL in the ZenDiS / openCode documentation)
-git clone https://gitlab.opencode.de/bmi/opendesk/deployment/sovereign-workplace.git
-cd sovereign-workplace
+# MASTER_PASSWORD is the bootstrap password for all openDesk services —
+# set it once in the [env] section of .mise.local.toml (or export it here).
 
-# MASTER_PASSWORD is the bootstrap password for all openDesk services.
-# It belongs to the Helmfile step, not to the IaC.
+mise run opendesk
+```
+
+The script clones the openDesk deployment repository into
+`.opendesk-deployment/` (gitignored; updated on re-runs), points `KUBECONFIG`
+at the `kubeconfig.yaml` written by `mise run up`, and runs
+`helmfile apply -e dev -n opendesk`. Re-run it any time — helmfile converges
+the release set, which is also how values changes are rolled out. Overrides:
+`OPENDESK_DEPLOY_REPO` (deployment repo URL) and `OPENDESK_DEPLOY_REF`
+(tag/branch to deploy, default: default branch).
+
+**Starter profile — video chat and mail backend omitted.** The script injects
+[`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml) via helmfile's
+`--state-values-file` flag, which disables Jitsi (video conferencing),
+Dovecot + Postfix (mail backend) and ClamAV (mail attachment scanning)
+without modifying any file inside the clone. Open-Xchange stays enabled so
+calendar and address book keep working — only its webmail tile is
+non-functional, and no notification/password-reset emails are sent. All
+`apps.<name>.enabled` toggles and their defaults are listed in the deployment
+repo's `helmfile/environments/default/opendesk_main.yaml.gotmpl` — cross-check
+the keys against your checked-out version.
+
+Manual equivalent, if you prefer doing it by hand:
+
+```bash
+git clone https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git
+cd opendesk
+
 export MASTER_PASSWORD="<choose-a-strong-password>"
 export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
 
-helmfile apply -e dev -n opendesk
+helmfile --state-values-file /path/to/opendesk/opendesk/starter-values.yaml \
+  apply -e dev -n opendesk
 ```
-
-**Starter profile — video chat and mail backend omitted.** This repo ships
-starter values in [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml)
-that disable Jitsi (video conferencing), Dovecot + Postfix (mail backend) and
-ClamAV (mail attachment scanning). Open-Xchange stays enabled so calendar and
-address book keep working — only its webmail tile is non-functional, and no
-notification/password-reset emails are sent. Before running `helmfile apply`,
-merge the `apps:` block from that file into the deployment repo's
-`helmfile/environments/dev/values.yaml.gotmpl` (all `apps.<name>.enabled`
-toggles and their defaults are listed in
-`helmfile/environments/default/opendesk_main.yaml.gotmpl` — cross-check the
-keys against your checked-out version).
 
 The portal will be reachable at **https://portal.od.heinle.eu.org** once the
 Let's Encrypt wildcard certificate has been issued (usually 1–2 minutes after
@@ -420,7 +436,7 @@ Manual equivalent, if you prefer doing it by hand:
 | Cloudflare account | Zone `heinle.eu.org` managed in Cloudflare |
 | Cloudflare API token | Scope: `Zone.DNS:Edit` on `heinle.eu.org` only |
 | SSH key pair | Used by the module to bootstrap k3s via cloud-init |
-| openDesk Helmfile repo | Cloned separately — not part of this repo |
+| openDesk Helmfile repo | Cloned automatically by `mise run opendesk` into `.opendesk-deployment/` |
 
 ### Node sizing note
 
