@@ -38,7 +38,7 @@ output "network_id" {
 }
 
 output "lb_id" {
-  description = "ID of the Hetzner Load Balancer. The platform module passes this to haproxy-ingress via the load-balancer.hetzner.cloud/name Service annotation."
+  description = "ID of the Hetzner Load Balancer (operator reference only — the platform module consumes lb_name and lb_ipv4; the CCM Service annotation matches by name, not id)."
   value       = hcloud_load_balancer.ingress.id
 }
 

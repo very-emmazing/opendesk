@@ -23,11 +23,6 @@ variable "kube_client_key" {
 }
 
 # ── Hetzner Load Balancer references (from cluster module) ─────────────────────
-variable "lb_id" {
-  description = "ID of the Hetzner Load Balancer. Applied to haproxy-ingress via the load-balancer.hetzner.cloud/name Service annotation so CCM binds the Service to the pre-provisioned LB."
-  type        = string
-}
-
 variable "lb_ipv4" {
   description = "Public IPv4 address of the Hetzner Load Balancer. Used as the target of the Cloudflare A records."
   type        = string
