@@ -44,6 +44,8 @@ resources would be unmaintainable.
 ├── scripts/
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
 │   └── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
+├── opendesk/
+│   └── starter-values.yaml     # helmfile values fragment: video chat + mail backend disabled
 ├── modules/
 │   ├── cluster/                # Hetzner nodes + network + Load Balancer + kubeconfig
 │   └── platform/               # haproxy-ingress + cert-manager + Cloudflare DNS
@@ -199,6 +201,18 @@ export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
 helmfile apply -e dev -n opendesk
 ```
 
+**Starter profile — video chat and mail backend omitted.** This repo ships
+starter values in [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml)
+that disable Jitsi (video conferencing), Dovecot + Postfix (mail backend) and
+ClamAV (mail attachment scanning). Open-Xchange stays enabled so calendar and
+address book keep working — only its webmail tile is non-functional, and no
+notification/password-reset emails are sent. Before running `helmfile apply`,
+merge the `apps:` block from that file into the deployment repo's
+`helmfile/environments/dev/values.yaml.gotmpl` (all `apps.<name>.enabled`
+toggles and their defaults are listed in
+`helmfile/environments/default/opendesk_main.yaml.gotmpl` — cross-check the
+keys against your checked-out version).
+
 The portal will be reachable at **https://portal.od.heinle.eu.org** once the
 Let's Encrypt wildcard certificate has been issued (usually 1–2 minutes after
 cert-manager starts the DNS-01 challenge).
@@ -262,11 +276,15 @@ independent of the central SSO. Log in via the portal → OpenProject tile, then
 go to **Avatar → Administration** and change the password before anyone else
 reaches it.
 
-### 5.5 Configure SMTP
+### 5.5 Configure SMTP — not applicable to the starter profile
 
-openDesk includes Postfix, but without a smarthost it cannot deliver email
-externally. Without this, password-reset emails, OpenProject notifications, and
-calendar invites are silently queued. Edit
+**With the starter profile (`opendesk/starter-values.yaml`) this step is
+skipped**: Postfix is disabled, so there is nothing to point at a smarthost.
+Password-reset emails, OpenProject notifications, and calendar invites are
+simply not sent.
+
+To add mail later: re-enable `dovecot`, `postfix` and `clamav` in your
+helmfile environment values, then configure the smarthost. Edit
 `helmfile/environments/default/functional.yaml.gotmpl` in your openDesk repo:
 
 ```yaml
@@ -278,12 +296,17 @@ smtp:
 
 Then reapply: `helmfile apply -e dev -n opendesk`.
 
-### 5.6 Configure a TURN server for video calls
+### 5.6 Configure a TURN server for video calls — not applicable to the starter profile
 
-Element (chat) and Jitsi (video) both require a TURN/STUN server to establish
-peer-to-peer connections through NAT. Without it, video calls fail for most
-users. This is the single most common reason calls don't work on a fresh
-install. Add TURN details to your helmfile functional values:
+**With the starter profile this step is skipped**: Jitsi is disabled, so there
+is no video conferencing to wire up. Element text chat works without a TURN
+server.
+
+If you re-enable Jitsi later: Element (chat) and Jitsi (video) both require a
+TURN/STUN server to establish peer-to-peer connections through NAT. Without
+it, video calls fail for most users. This is the single most common reason
+calls don't work on a fresh install. Add TURN details to your helmfile
+functional values:
 
 ```yaml
 functional:
@@ -312,8 +335,14 @@ Then run through this checklist before declaring the environment ready:
 - [ ] Nextcloud: file upload and download
 - [ ] Element: send a chat message
 - [ ] OpenProject: create a project and a task
-- [ ] Jitsi: start a meeting (audio/video only reliable once TURN is configured)
-- [ ] Email: trigger a password-reset for the test user and confirm delivery
+- [ ] Open-Xchange: create a calendar event and an address-book contact
+
+With the starter profile, expected gaps (not failures): the webmail tile is
+non-functional (no mail backend), no Jitsi tile / no video calls in Element,
+and no notification or password-reset emails are delivered. If you re-enable
+those components later, also verify: Jitsi meeting start (audio/video only
+reliable once TURN is configured, 5.6) and password-reset email delivery
+(needs SMTP, 5.5).
 
 ### 5.8 Optional / production-only steps
 
