@@ -20,6 +20,13 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+for tool in curl jq packer; do
+  if ! command -v "${tool}" >/dev/null; then
+    echo "ERROR: ${tool} not found on PATH — run \`mise install\`." >&2
+    exit 1
+  fi
+done
+
 TOKEN="${HCLOUD_TOKEN:-${TF_VAR_hcloud_token:-}}"
 if [[ -z "${TOKEN}" ]]; then
   echo "ERROR: HCLOUD_TOKEN / TF_VAR_hcloud_token is not set." >&2

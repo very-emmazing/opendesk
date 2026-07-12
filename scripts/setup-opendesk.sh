@@ -45,12 +45,20 @@ if [[ -z "${MASTER_PASSWORD:-}" ]]; then
   exit 1
 fi
 
-for tool in git helmfile kubectl; do
+for tool in git helm helmfile kubectl; do
   if ! command -v "${tool}" >/dev/null; then
     echo "ERROR: ${tool} not found on PATH — run \`mise install\`." >&2
     exit 1
   fi
 done
+
+# helmfile apply shells out to helm and needs the helm-diff plugin; catch a
+# missing plugin here instead of deep inside the 35-chart apply.
+if ! helm plugin list 2>/dev/null | grep -q '^diff'; then
+  echo "ERROR: the helm-diff plugin is not installed (required by \`helmfile apply\`)." >&2
+  echo "       Install it with: helmfile init" >&2
+  exit 1
+fi
 
 if [[ ! -f "${STARTER_VALUES}" ]]; then
   echo "ERROR: ${STARTER_VALUES} not found." >&2
@@ -67,6 +75,12 @@ if [[ -d "${CLONE_DIR}/.git" ]]; then
     git -C "${CLONE_DIR}" symbolic-ref -q HEAD >/dev/null \
       && git -C "${CLONE_DIR}" pull --ff-only origin "${DEPLOY_REF}"
   else
+    # A previous run may have pinned a tag/commit (detached HEAD); return to
+    # the remote default branch before fast-forwarding, or `git pull` aborts.
+    if ! git -C "${CLONE_DIR}" symbolic-ref -q HEAD >/dev/null; then
+      default_branch="$(git -C "${CLONE_DIR}" rev-parse --abbrev-ref origin/HEAD | cut -d/ -f2-)"
+      git -C "${CLONE_DIR}" checkout --quiet "${default_branch}"
+    fi
     git -C "${CLONE_DIR}" pull --ff-only
   fi
 else
@@ -88,7 +102,7 @@ echo "Starter profile: ${STARTER_VALUES} (video chat + mail backend disabled)"
 )
 
 # ── Next steps ────────────────────────────────────────────────────────────────
-base_domain="$(sed -n 's/^\s*base_domain\s*=\s*"\([^"]*\)".*/\1/p' "${REPO_ROOT}/root.hcl" | head -n1)"
+base_domain="$(sed -n 's/^[[:space:]]*base_domain[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${REPO_ROOT}/root.hcl" | head -n1)"
 base_domain="${base_domain:-od.heinle.eu.org}"
 
 cat <<EOF

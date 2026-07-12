@@ -80,11 +80,16 @@ for _ in $(seq 1 5); do # re-list until clean; per_page max is 50
     # Detach first (async; ignore errors when already detached).
     api -X POST "https://api.hetzner.cloud/v1/volumes/${id}/actions/detach" >/dev/null 2>&1 || true
     for _ in $(seq 1 30); do
-      attached="$(api "https://api.hetzner.cloud/v1/volumes/${id}" | jq '.volume.server')"
+      # A transient API error must not abort the sweep — treat it as
+      # "still attached" and keep polling.
+      attached="$(api "https://api.hetzner.cloud/v1/volumes/${id}" 2>/dev/null | jq '.volume.server' || true)"
       [[ "${attached}" == "null" ]] && break
       sleep 2
     done
-    api -X DELETE "https://api.hetzner.cloud/v1/volumes/${id}" >/dev/null
+    # Best effort: a locked/stuck volume must not stop the remaining
+    # deletions (it stays visible in the next re-list pass anyway).
+    api -X DELETE "https://api.hetzner.cloud/v1/volumes/${id}" >/dev/null \
+      || echo "  WARNING: could not delete volume ${id} (still attached or locked) — re-run this script." >&2
   done
 done
 if [[ "${found_any}" == "false" ]]; then
@@ -96,6 +101,7 @@ if [[ "${WITH_SNAPSHOT}" == "true" ]]; then
   echo "Deleting MicroOS snapshot(s) (label microos-snapshot=yes)..."
   img_ids="$(api -G \
     --data-urlencode "type=snapshot" \
+    --data-urlencode "architecture=x86" \
     --data-urlencode "label_selector=microos-snapshot=yes" \
     "https://api.hetzner.cloud/v1/images" | jq -r '.images[].id')"
   if [[ -z "${img_ids}" ]]; then
