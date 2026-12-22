@@ -2,7 +2,7 @@
 # Unit: platform
 #
 # Installs the in-cluster add-ons (haproxy-ingress, cert-manager + the
-# letsencrypt-dns ClusterIssuer) and the Cloudflare DNS records.
+# letsencrypt-prod ClusterIssuer) and the Cloudflare DNS records.
 #
 # The `dependency "cluster"` block makes Terragrunt apply the cluster unit
 # first and feeds its outputs in as inputs here. This is what replaces the old

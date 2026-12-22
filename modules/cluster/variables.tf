@@ -50,7 +50,7 @@ variable "agent_type" {
     openDesk. Several openDesk container images and Python wheels ship x86-only
     binaries and will crash-loop on ARM nodes.
 
-    cx43 provides 8 vCPU / 16 GB RAM per node. With the default 3 agents the
+    cpx42 provides 8 vCPU / 16 GB RAM per node. With the default 3 agents the
     cluster has 24 vCPU / 48 GB available for workloads — well above the
     openDesk evaluation minimum of 12 vCPU / 32 GB.
 
@@ -58,16 +58,16 @@ variable "agent_type" {
     below the openDesk RAM minimum; keep total agent RAM at 32 GB or more.
   EOT
   type        = string
-  default     = "cx43"
+  default     = "cpx42"
 
   validation {
     condition     = !startswith(lower(var.agent_type), "cax")
-    error_message = "ARM/Ampere instances (CAX prefix) are not supported by openDesk. Use an x86 type such as cx43."
+    error_message = "ARM/Ampere instances (CAX prefix) are not supported by openDesk. Use an x86 type such as cpx42."
   }
 }
 
 variable "agent_count" {
-  description = "Number of agent (worker) nodes. Three cx43 nodes provide 24 vCPU / 48 GB, comfortably above the openDesk evaluation minimum of 12 vCPU / 32 GB."
+  description = "Number of agent (worker) nodes. Three cpx42 nodes provide 24 vCPU / 48 GB, comfortably above the openDesk evaluation minimum of 12 vCPU / 32 GB."
   type        = number
   default     = 3
 
