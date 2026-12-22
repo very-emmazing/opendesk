@@ -46,6 +46,7 @@ yq       = "4.52.4"
 jq = "1.8.2"
 
 [env]
+KUBECONFIG = "{{config_root}}/kubeconfig.yaml"
 # Secrets and account-specific values are NOT stored here — they live in
 # .mise.local.toml (gitignored). Copy .mise.local.toml.example there and fill
 # in real values; mise injects them as environment variables automatically.
