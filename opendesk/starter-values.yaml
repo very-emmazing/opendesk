@@ -77,3 +77,14 @@ service:
     matrixRTC: ClusterIP
 replicas:
   matrixRTCSfu: 0
+
+# ── SELinux: LDAP server and notifier share a volume ───────────────────────
+# MicroOS enforces SELinux and gives every pod its own MCS label, so the
+# notifier is denied access to the volume it shares with the LDAP server.
+# User and portal changes then never reach the other services: the portal
+# stays empty. The same fixed label for both restores access.
+seLinuxOptions:
+  umsLdapServer:
+    level: "s0:c381,c671"
+  umsLdapNotifier:
+    level: "s0:c381,c671"
