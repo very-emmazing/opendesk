@@ -310,18 +310,20 @@ skipped**: Postfix is disabled, so there is nothing to point at a smarthost.
 Password-reset emails, OpenProject notifications, and calendar invites are
 simply not sent.
 
-To add mail later: re-enable `dovecot`, `postfix` and `clamav` in your
-helmfile environment values, then configure the smarthost. Edit
-`helmfile/environments/default/functional.yaml.gotmpl` in your openDesk repo:
+To add mail later: re-enable `dovecot`, `postfix` and `clamav` in
+`opendesk/starter-values.yaml` and add the smarthost there (keys: openDesk's
+`helmfile/environments/default/smtp.yaml.gotmpl`):
 
 ```yaml
 smtp:
   host: "your-smarthost.example.com"
+  port: 587
   username: "user"
-  password: "secret"
 ```
 
-Then reapply: `helmfile apply -e dev -n opendesk`.
+The password comes from the environment, not from the values file. Set
+`SMTP_PASSWORD` in `.mise.local.toml` (or export it), then reapply with
+`mise run opendesk`.
 
 ### 5.6 Configure a TURN server for video calls — not applicable to the starter profile
 
@@ -332,20 +334,23 @@ server.
 If you re-enable Jitsi later: Element (chat) and Jitsi (video) both require a
 TURN/STUN server to establish peer-to-peer connections through NAT. Without
 it, video calls fail for most users. This is the single most common reason
-calls don't work on a fresh install. Add TURN details to your helmfile
-functional values:
+calls don't work on a fresh install. Add the TURN server to
+`opendesk/starter-values.yaml` (keys: openDesk's
+`helmfile/environments/default/turn.yaml.gotmpl`):
 
 ```yaml
-functional:
-  element:
-    turnServer:
-      host: "turn.your-domain.example.com"
-      port: 3478
-      secret: "your-turn-secret"
+turn:
+  transport: "udp"
+  server:
+    host: "turn.your-domain.example.com"
+    port: "3478"
 ```
 
+The shared secret comes from `TURN_CREDENTIALS` in the environment
+(`.mise.local.toml` or export).
+
 You can run [coturn](https://github.com/coturn/coturn) on any small VM, or use
-a hosted TURN service, then reapply helmfile.
+a hosted TURN service, then reapply with `mise run opendesk`.
 
 ### 5.7 Verify core functionality (smoke test)
 
