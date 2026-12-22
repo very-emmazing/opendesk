@@ -32,9 +32,9 @@ certificate:
 
 apps:
   # ── Video chat: omitted ──────────────────────────────────────────────────
-  # Element (Matrix chat) stays enabled for text messaging, but in-chat
-  # video calls use the Jitsi widget and will be unavailable. No TURN
-  # server is required with Jitsi disabled.
+  # Element (Matrix chat) stays enabled for text messaging, but calls are
+  # unavailable: the Jitsi widget is off here, Element's own calls are off
+  # in the `service:` block below. No TURN server is required.
   jitsi:
     enabled: false
 
@@ -65,3 +65,15 @@ apps:
 antivirus:
   icap:
     host: ""
+
+# ── Element calls: omitted ─────────────────────────────────────────────────
+# By default openDesk creates a second, billed Load Balancer (plus two Primary
+# IPs) for the media ports of Element calls (MatrixRTC SFU). It needs TCP and
+# UDP on one Load Balancer, but Hetzner's do not support UDP. ClusterIP keeps
+# the media ports internal, so chat works and calls do not. The media server
+# itself is scaled to zero: without a public IP it exits at startup.
+service:
+  type:
+    matrixRTC: ClusterIP
+replicas:
+  matrixRTCSfu: 0

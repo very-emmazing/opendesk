@@ -222,7 +222,9 @@ Dovecot + Postfix (mail backend) and ClamAV (virus scanning)
 without modifying any file inside the clone. Without ClamAV, files uploaded to
 Nextcloud are not checked for malware; the profile also empties
 `antivirus.icap.host` so that Nextcloud and Open-Xchange do not contact the
-missing scanner. It also requests a single wildcard certificate
+missing scanner. Calls in Element are off too (`service.type.matrixRTC:
+ClusterIP`, `replicas.matrixRTCSfu: 0`): they would need a second, billed Load Balancer with UDP, which
+Hetzner's do not support. The profile also requests a single wildcard certificate
 (`certificate.wildcard: true`; openDesk's default lists every subdomain
 instead). Open-Xchange stays enabled so calendar and address book keep
 working — only its webmail tile is
