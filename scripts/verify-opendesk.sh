@@ -83,13 +83,43 @@ check_office() {
     || { echo "Nextcloud has not loaded Collabora's capabilities"; return 1; }
 }
 
+# IPv4 address of the ingress Load Balancer.
+ingress_ip() {
+  kubectl --request-timeout=20s -n haproxy-ingress get svc haproxy-ingress -o json \
+    | jq -r '[.status.loadBalancer.ingress[]?.ip | select(. != null and (contains(":") | not))][0] // empty'
+}
+
+# Asks a public resolver over HTTPS: this machine may still cache old answers.
+check_dns() {
+  local ip name answer bad=""
+  ip="$(ingress_ip)"
+  [[ -n "${ip}" ]] || { echo "ingress has no IPv4 address"; return 1; }
+  for name in "${DOMAIN}" "portal.${DOMAIN}"; do
+    answer="$(curl -fsS -m 20 -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=${name}&type=A" 2>/dev/null \
+      | jq -r '[.Answer[]? | select(.type == 1) | .data] | join(",")')"
+    [[ "${answer}" == "${ip}" ]] || bad+=" ${name}=${answer:-none}"
+  done
+  [[ -z "${bad}" ]] || { echo "expected ${ip}, got:${bad}"; return 1; }
+}
+
+# Talks to the Load Balancer directly, with normal certificate validation.
 check_pages() {
-  local path code bad=""
+  local ip path host code bad=""
+  ip="$(ingress_ip)"
+  [[ -n "${ip}" ]] || { echo "ingress has no IPv4 address"; return 1; }
   for path in portal:/univention/portal/ chat:/ files:/login projects:/login wiki:/ webmail:/appsuite/ office:/hosting/discovery; do
-    code="$(curl -sSL -m 20 -o /dev/null -w '%{http_code}' "https://${path%%:*}.${DOMAIN}${path#*:}" 2>/dev/null)"
+    host="${path%%:*}.${DOMAIN}"
+    code="$(curl -sSL -m 20 --connect-to "::${ip}:" -o /dev/null -w '%{http_code}' "https://${host}${path#*:}" 2>/dev/null)"
     [[ "${code}" == "200" ]] || bad+=" ${path%%:*}=${code}"
   done
   [[ -z "${bad}" ]] || { echo "unexpected answer:${bad}"; return 1; }
+}
+
+# A stale DNS cache here is no fault of the deployment, so it only warns.
+warn_local_dns() {
+  local code
+  code="$(curl -sS -m 20 -o /dev/null -w '%{http_code}' "https://portal.${DOMAIN}/" 2>/dev/null)"
+  [[ "${code}" != "000" ]] || echo "  WARN  this machine cannot reach portal.${DOMAIN} yet, probably a stale DNS cache"
 }
 
 run() {
@@ -114,7 +144,9 @@ run "no extra Load Balancer" check_load_balancers
 run "directory changes delivered" check_directory_sync
 run "portal data up to date" check_portal_data
 run "office in Nextcloud" check_office
+run "public DNS" check_dns
 run "public pages" check_pages
+warn_local_dns
 
 echo
 if [[ ${failures} -gt 0 ]]; then
