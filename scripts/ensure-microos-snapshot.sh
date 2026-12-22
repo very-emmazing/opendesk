@@ -13,8 +13,8 @@
 # fast no-op when the snapshot already exists.
 #
 # Requirements: curl, jq, packer (provisioned by `mise install`) and
-# HCLOUD_TOKEN or TF_VAR_hcloud_token in the environment (mise loads both
-# from .mise.local.toml).
+# HCLOUD_TOKEN or TF_VAR_hcloud_token in the environment (run it
+# through scripts/with-secrets.sh).
 # ═════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -30,7 +30,7 @@ done
 TOKEN="${HCLOUD_TOKEN:-${TF_VAR_hcloud_token:-}}"
 if [[ -z "${TOKEN}" ]]; then
   echo "ERROR: HCLOUD_TOKEN / TF_VAR_hcloud_token is not set." >&2
-  echo "       Copy .mise.local.toml.example to .mise.local.toml and fill it in." >&2
+  echo "       Run this through ./scripts/with-secrets.sh." >&2
   exit 1
 fi
 

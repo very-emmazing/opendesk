@@ -45,11 +45,16 @@ yq       = "4.52.4"
 # jq is used by the lifecycle scripts under scripts/ (Hetzner API responses).
 jq = "1.8.2"
 
+# Secrets: fnox reads them from Bitwarden through its CLI (see fnox.toml).
+fnox      = "1.52.0"
+bitwarden = "2026.11.1"
+
 [env]
 KUBECONFIG = "{{config_root}}/kubeconfig.yaml"
-# Secrets and account-specific values are NOT stored here — they live in
-# .mise.local.toml (gitignored). Copy .mise.local.toml.example there and fill
-# in real values; mise injects them as environment variables automatically.
+# Secrets are NOT stored here: fnox.toml names the Bitwarden items, and
+# scripts/with-secrets.sh passes the values to the tasks below that need them.
+# Account-specific, non-secret values live in .mise.local.toml (gitignored; see
+# .mise.local.toml.example), which mise loads automatically.
 
 # ── Lifecycle tasks ───────────────────────────────────────────────────────────
 # `mise run up` / `mise run down` are the single-command entry points for the
@@ -61,32 +66,26 @@ KUBECONFIG = "{{config_root}}/kubeconfig.yaml"
 
 [tasks.preflight]
 description = "Check credentials, SSH key and server availability; changes nothing"
-run = "./scripts/preflight.sh"
+run = "./scripts/with-secrets.sh ./scripts/preflight.sh"
 
 [tasks.up]
 description = "Build everything: preflight → MicroOS snapshot (if missing) → cluster → platform"
-run = [
-  "./scripts/preflight.sh",
-  "terragrunt --non-interactive --working-dir live run --all -- apply",
-]
+run = "./scripts/with-secrets.sh bash -c './scripts/preflight.sh && terragrunt --non-interactive --working-dir live run --all -- apply'"
 
 [tasks.down]
 description = "Remove everything: openDesk PVCs + CSI volumes → platform → cluster"
-run = "terragrunt --non-interactive --working-dir live run --all -- destroy"
+run = "./scripts/with-secrets.sh terragrunt --non-interactive --working-dir live run --all -- destroy"
 
 [tasks.down-full]
 description = "Like down, but also deletes the Packer-built MicroOS snapshot"
-run = [
-  "terragrunt --non-interactive --working-dir live run --all -- destroy",
-  "./scripts/cleanup-runtime-storage.sh --with-snapshot",
-]
+run = "./scripts/with-secrets.sh bash -c 'terragrunt --non-interactive --working-dir live run --all -- destroy && ./scripts/cleanup-runtime-storage.sh --with-snapshot'"
 
 # Deploys openDesk itself (helmfile, outside the IaC — see the README's
 # architecture decisions). Kept separate from `up` on purpose: a failed
 # 35-chart helmfile apply should not look like an infra failure.
 [tasks.opendesk]
 description = "Deploy openDesk onto the running cluster (starter profile: no video chat, no mail transport)"
-run = "./scripts/setup-opendesk.sh"
+run = "./scripts/with-secrets.sh ./scripts/setup-opendesk.sh"
 
 [tasks.verify]
 description = "Check that openDesk really works: pods, certificate, user sync, office, public pages"

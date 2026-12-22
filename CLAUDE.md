@@ -12,13 +12,16 @@ Steps required to successfully run `terragrunt` commands here (each was a real f
 
 ### 1. Load credentials into the shell
 
-Secrets live in `.mise.local.toml` under `[env]` (`TF_VAR_hcloud_token`, `TF_VAR_cloudflare_*`, `TF_VAR_ssh_*_key_path`, `HCLOUD_TOKEN`). They are **not** reliably injected by `mise exec`. Load them explicitly before any terragrunt command:
+Secrets (`HCLOUD_TOKEN`, `TF_VAR_hcloud_token`, `TF_VAR_cloudflare_api_token`, `MASTER_PASSWORD`) live in Bitwarden; `fnox.toml` holds only the item names. Never print, log or ask for a resolved value. Run every command that needs them through `./scripts/with-secrets.sh <command>`. It asks for the Bitwarden master password in a terminal unless `BW_SESSION` is set; the lifecycle mise tasks already use it.
+
+Non-secret account values (`TF_VAR_cloudflare_zone_id`, `TF_VAR_letsencrypt_email`, `TF_VAR_ssh_*_key_path`) live in `.mise.local.toml` and are **not** reliably injected by `mise exec`. Load them explicitly first:
 
 ```bash
 eval "$(mise env -s bash)"
+./scripts/with-secrets.sh terragrunt --working-dir live/cluster run -- plan
 ```
 
-Verify: `[ -n "$TF_VAR_hcloud_token" ]`. Without this, plan/apply/lock fail (missing token, or `file()` cannot read the SSH keys).
+Without this, plan/apply/lock fail (missing token, or `file()` cannot read the SSH keys).
 
 ### 2. Use the Terragrunt 1.x CLI syntax
 

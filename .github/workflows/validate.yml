@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Dummy values — validate/fmt never call the providers' APIs. Real
-      # secrets live in .mise.local.toml locally and are never needed in CI.
+      # secrets live in Bitwarden (fnox.toml) and are never needed in CI.
       TF_VAR_hcloud_token: "dummy-token-for-validate"
       TF_VAR_cloudflare_api_token: "dummy-token-for-validate"
       TF_VAR_cloudflare_zone_id: "0123456789abcdef0123456789abcdef"

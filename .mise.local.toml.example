@@ -1,5 +1,5 @@
 # ═════════════════════════════════════════════════════════════════════════════
-# .mise.local.toml.example — template for local credentials and account values
+# .mise.local.toml.example — template for account-specific, non-secret values
 #
 # Copy this file to .mise.local.toml (which is .gitignored) and fill in real
 # values. mise loads .mise.local.toml automatically whenever you are in this
@@ -9,27 +9,10 @@
 #   cp .mise.local.toml.example .mise.local.toml
 #   $EDITOR .mise.local.toml
 #
-# Never commit .mise.local.toml — it contains secrets.
+# Do NOT put secrets here: they live in Bitwarden (see fnox.toml, README Step 1).
 # ═════════════════════════════════════════════════════════════════════════════
 
 [env]
-# ── Secrets ───────────────────────────────────────────────────────────────────
-
-# Hetzner Cloud API token (Read & Write scope).
-# Console → Security → API Tokens → Create.
-# HCLOUD_TOKEN is read by packer; TF_VAR_hcloud_token by OpenTofu/Terragrunt.
-# Both must hold the same value.
-HCLOUD_TOKEN           = "YOUR_HCLOUD_API_TOKEN"
-TF_VAR_hcloud_token    = "YOUR_HCLOUD_API_TOKEN"
-
-# Cloudflare API token scoped to Zone.DNS:Edit on heinle.eu.org only.
-TF_VAR_cloudflare_api_token = "YOUR_CLOUDFLARE_API_TOKEN"
-
-# Bootstrap password for all openDesk services, consumed by the openDesk
-# Helmfile via `mise run opendesk` (scripts/setup-opendesk.sh). Choose a
-# strong one; it seeds the initial service credentials.
-MASTER_PASSWORD = "CHOOSE_A_STRONG_PASSWORD"
-
 # ── Account-specific (non-secret) ─────────────────────────────────────────────
 
 # Cloudflare Zone ID for heinle.eu.org.

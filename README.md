@@ -39,7 +39,8 @@ step stays outside the IaC; only its invocation is scripted.
 ```
 .
 ├── .mise.toml                  # pinned toolchain + the `up` / `down` lifecycle tasks
-├── .mise.local.toml.example    # template for TF_VAR_* secrets (copy to .mise.local.toml)
+├── .mise.local.toml.example    # template for account values (copy to .mise.local.toml)
+├── fnox.toml                   # names of the Bitwarden items that hold the secrets
 ├── root.hcl                    # root Terragrunt config: tofu binary, state backend, common inputs
 ├── .github/workflows/          # CI: fmt + `terragrunt run --all validate` (validate.yml)
 ├── packer/                     # MicroOS snapshot template (built automatically when missing)
@@ -47,6 +48,7 @@ step stays outside the IaC; only its invocation is scripted.
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
 │   ├── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
 │   ├── preflight.sh                 # `mise run preflight`: read-only check before `up`
+│   ├── with-secrets.sh              # runs a command with the secrets from Bitwarden
 │   ├── setup-opendesk.sh            # `mise run opendesk`: clone deployment repo + helmfile apply
 │   └── verify-opendesk.sh           # `mise run verify`: read-only check after the deployment
 ├── opendesk/
@@ -101,21 +103,36 @@ README assumes the tools are active (plain `terragrunt`, `tofu`, `kubectl`).
 
 ## Step 1 — Provide credentials
 
-Secrets and account-specific values live in `.mise.local.toml` — **nothing
-secret is ever written to a committed file**. mise loads this file automatically
-whenever you are in the directory (no `source` or shell preamble needed).
+**Secrets** live in Bitwarden (or a self-hosted Vaultwarden), never in a file.
+[`fnox.toml`](./fnox.toml) names the items; [fnox](https://fnox.jdx.dev/) reads
+the values when a command needs them. Create three Login items with exactly
+these names and put the secret in the **password** field:
+
+| Bitwarden item | Password field |
+|---|---|
+| `openDesk IaC Hetzner` | Hetzner Console → Security → API Tokens → Create (Read & Write) |
+| `openDesk IaC Cloudflare` | Cloudflare → My Profile → API Tokens → `Zone.DNS:Edit` scoped to `heinle.eu.org` |
+| `openDesk IaC Master Password` | A strong password, e.g. `openssl rand -base64 32`. Seeds all openDesk secrets; keep it as long as the deployment exists |
+
+```bash
+bw config server https://<your-server>   # once per machine, only if self-hosted
+bw login                                 # once per machine
+```
+
+The mise tasks that need secrets ask for the Bitwarden master password. To enter
+it only once per shell: `export BW_SESSION="$(bw unlock --raw)"`. Run any other
+command that needs secrets through `./scripts/with-secrets.sh <command>`.
+
+**Account-specific, non-secret values** live in `.mise.local.toml`, which is
+`.gitignored` and loaded by mise automatically:
 
 ```bash
 cp .mise.local.toml.example .mise.local.toml
-$EDITOR .mise.local.toml     # fill in the four required values
+$EDITOR .mise.local.toml     # fill in the two required values
 ```
-
-`.mise.local.toml` is `.gitignored`. Required entries (in the `[env]` section):
 
 | Variable | Where to get it |
 |---|---|
-| `TF_VAR_hcloud_token` | Hetzner Console → Security → API Tokens → Create (Read & Write) |
-| `TF_VAR_cloudflare_api_token` | Cloudflare → My Profile → API Tokens → `Zone.DNS:Edit` scoped to `heinle.eu.org` |
 | `TF_VAR_cloudflare_zone_id` | Cloudflare → select `heinle.eu.org` → Overview → Zone ID |
 | `TF_VAR_letsencrypt_email` | Any email for the ACME account |
 
@@ -157,18 +174,18 @@ Total: **~10–15 minutes** (~20–25 on the very first run, when the snapshot i
 built).
 
 To review plans interactively instead, run
-`terragrunt --working-dir live run --all -- apply` yourself and confirm each
-prompt. To work on a single unit, `cd` into it and use plain Terragrunt:
+`./scripts/with-secrets.sh terragrunt --working-dir live run --all -- apply` yourself and confirm each
+prompt. To work on a single unit:
 
 ```bash
-cd live/cluster   && terragrunt apply
-cd live/platform  && terragrunt apply
+./scripts/with-secrets.sh terragrunt --working-dir live/cluster apply
+./scripts/with-secrets.sh terragrunt --working-dir live/platform apply
 ```
 
 > Planning the **platform** unit before the cluster exists requires the cluster
 > to be applied first (its providers need a live API). `run --all apply` handles
 > this ordering for you. For a from-scratch dry run, apply `cluster` first,
-> then `terragrunt plan` the platform unit.
+> then plan the platform unit.
 
 ## Step 3 — Verify the platform
 
@@ -198,8 +215,8 @@ kubectl -n haproxy-ingress get svc
 > deployment is scripted separately in `scripts/setup-opendesk.sh`.
 
 ```bash
-# MASTER_PASSWORD is the bootstrap password for all openDesk services —
-# set it once in the [env] section of .mise.local.toml (or export it here).
+# MASTER_PASSWORD, the bootstrap password for all openDesk services, comes from
+# Bitwarden (Step 1).
 
 mise run opendesk
 ```
@@ -342,7 +359,7 @@ smtp:
 ```
 
 The password comes from the environment, not from the values file. Set
-`SMTP_PASSWORD` in `.mise.local.toml` (or export it), then reapply with
+`SMTP_PASSWORD` by adding a secret of that name to `fnox.toml`, then reapply with
 `mise run opendesk`.
 
 ### 5.6 Configure a TURN server for video calls — not applicable to the starter profile
@@ -367,7 +384,7 @@ turn:
 ```
 
 The shared secret comes from `TURN_CREDENTIALS` in the environment
-(`.mise.local.toml` or export).
+(add a secret of that name to `fnox.toml`).
 
 You can run [coturn](https://github.com/coturn/coturn) on any small VM, or use
 a hosted TURN service, then reapply with `mise run opendesk`.
@@ -454,8 +471,9 @@ gitignored `state/` directory is left behind.
 Manual equivalent, if you prefer doing it by hand:
 
 ```bash
-./scripts/cleanup-runtime-storage.sh              # or --with-snapshot
-(cd live && terragrunt run --all -- destroy)      # platform first, then cluster
+./scripts/with-secrets.sh ./scripts/cleanup-runtime-storage.sh   # or --with-snapshot
+# platform first, then cluster:
+./scripts/with-secrets.sh terragrunt --working-dir live run --all -- destroy
 ```
 
 ---
@@ -509,9 +527,10 @@ rules that reject any value starting with `cax`.
 ## Configuration reference
 
 Common, non-secret tunables are set in [`root.hcl`](./root.hcl);
-secrets and account-specific values are set in `.mise.local.toml` (see
+account-specific values are set in `.mise.local.toml` (see
 [`.mise.local.toml.example`](./.mise.local.toml.example)), which mise injects
-as environment variables automatically.
+as environment variables automatically. Secrets come from Bitwarden through
+[`fnox.toml`](./fnox.toml) (Step 1).
 
 | Setting | Source | Default | Description |
 |---|---|---|---|

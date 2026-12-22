@@ -14,7 +14,7 @@
 #
 # Requirements: git; helm, helmfile, kubectl, yq (provisioned by `mise install`);
 # the helm-diff plugin (installed automatically if missing);
-# MASTER_PASSWORD in the environment (mise loads it from .mise.local.toml),
+# MASTER_PASSWORD in the environment (scripts/with-secrets.sh sets it),
 # and kubeconfig.yaml at the repo root (written by `mise run up`).
 #
 # Overrides:
@@ -50,7 +50,7 @@ fi
 if [[ -z "${MASTER_PASSWORD:-}" ]]; then
   echo "ERROR: MASTER_PASSWORD is not set. It is the bootstrap password for" >&2
   echo "       all openDesk services (required by the openDesk Helmfile)." >&2
-  echo "       Add it to the [env] section of .mise.local.toml, or export it." >&2
+  echo "       Run this through \`mise run opendesk\`, or export it." >&2
   exit 1
 fi
 
