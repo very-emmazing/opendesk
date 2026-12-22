@@ -65,14 +65,14 @@ module "kube_hetzner" {
   ]
 
   # ── Agent (worker) node pool ───────────────────────────────────────────────
-  # Three cx43 nodes (8 vCPU / 16 GB RAM each) = 24 vCPU / 48 GB for
+  # Three cpx42 nodes (8 vCPU / 16 GB RAM each) = 24 vCPU / 48 GB for
   # openDesk workloads. The evaluation minimum is 12 vCPU / 32 GB.
   # NOTE: cx33 is only 4 vCPU / 8 GB — three of them (24 GB total) fall BELOW
   # the openDesk RAM minimum. Do not downsize the agents below 32 GB total.
   agent_nodepools = [
     {
       name        = "workers-${var.location}"
-      server_type = var.agent_type # default: cx43
+      server_type = var.agent_type # default: cpx42
       location    = var.location   # default: nbg1
       labels      = []
       taints      = []

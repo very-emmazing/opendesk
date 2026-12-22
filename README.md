@@ -479,17 +479,18 @@ The cluster uses a split control-plane / worker topology:
 | Role | Default type | vCPU | RAM | Count |
 |---|---|---|---|---|
 | Control-plane | `cx23` | 2 | 4 GB | 1 |
-| Agent (worker) | `cx43` | 8 | 16 GB | 3 (default) |
+| Agent (worker) | `cpx42` | 8 | 16 GB | 3 (default) |
 | **Total worker capacity** | | **24** | **48 GB** | |
 
-The openDesk evaluation minimum is 12 vCPU / 32 GB. Three `cx43` agents
+The openDesk evaluation minimum is 12 vCPU / 32 GB. Three `cpx42` agents
 provide 24 vCPU / 48 GB — roughly 2× the minimum, with comfortable headroom for
 all 35+ openDesk services. The control-plane node runs only k3s system
 components and does not contribute to workload capacity.
 
 Adjust `agent_count` or `agent_type` in [`root.hcl`](./root.hcl) if
 you need more or less capacity. Hetzner's shared-x86 line for reference:
-`cx23` = 2 vCPU / 4 GB, `cx33` = 4 / 8, `cx43` = 8 / 16, `cx53` = 16 / 32.
+`cx23` = 2 vCPU / 4 GB, `cx33` = 4 / 8, `cx43` = 8 / 16, `cx53` = 16 / 32,
+`cpx42` (AMD) = 8 / 16. `cx43` is cheaper but often sold out.
 **Keep total agent RAM at 32 GB or more** — e.g. 2 × `cx43` (16 vCPU / 32 GB)
 is the cheapest configuration that still meets the minimum; 3 × `cx33` (24 GB)
 does NOT.
@@ -518,7 +519,7 @@ as environment variables automatically.
 | `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
 | `cluster_name` | root.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
 | `control_plane_type` | root.hcl | `cx23` | Control-plane server type (x86 only) |
-| `agent_type` | root.hcl | `cx43` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
+| `agent_type` | root.hcl | `cpx42` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
 | `agent_count` | root.hcl | `3` | Number of worker nodes |
 | `lb_type` | root.hcl | `lb11` | Hetzner Load Balancer type for ingress |
 | `location` | root.hcl | `nbg1` | Hetzner datacenter (Nuremberg) |
