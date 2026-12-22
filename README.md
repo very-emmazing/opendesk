@@ -84,7 +84,10 @@ curl https://mise.run | sh
 
 cd opendesk
 mise trust          # approve this repo's .mise.toml
-mise install        # installs opentofu, terragrunt, packer, kubectl, helm, helmfile, jq
+mise install        # installs opentofu, terragrunt, packer, kubectl, helm, helmfile, yq, jq
+
+# Helm plugin needed by `mise run opendesk` (one-time; not managed by mise)
+mise exec -- helm plugin install https://github.com/databus23/helm-diff --version v3.15.0
 
 mise exec -- tofu version
 mise exec -- terragrunt --version
@@ -448,6 +451,8 @@ Manual equivalent, if you prefer doing it by hand:
 | OpenTofu ≥ 1.10.1 | Installed by mise; driven by Terragrunt (`terraform_binary = "tofu"`) |
 | Terragrunt ~ 1.1 | Installed by mise; orchestrates the units + lifecycle hooks |
 | Packer + jq | Installed by mise; used by the automatic snapshot build / cleanup scripts |
+| Helm 3.20.0, Helmfile 1.3.2, yq 4.52.4 | Installed by mise; same versions as openDesk's release CI. openDesk requires Helm ≥ 3.17.3 and < 4 (not 3.18.0 or 3.20.1), Helmfile ≥ 1.0.0, yq ≥ 4.52.4 |
+| helm-diff ≥ 3.11.0 | Helm plugin, installed once by hand (Step 0, v3.15.0); `mise run opendesk` checks it |
 | Hetzner Cloud account | **Dedicated project** recommended; API token with Read & Write scope |
 | Cloudflare account | Zone `heinle.eu.org` managed in Cloudflare |
 | Cloudflare API token | Scope: `Zone.DNS:Edit` on `heinle.eu.org` only |
@@ -603,7 +608,7 @@ monolithic module — that would add indirection without benefit.
 ### Why mise for tooling?
 
 Pinning the whole toolchain — OpenTofu, Terragrunt, Packer, kubectl, helm,
-helmfile and jq — in `.mise.toml` gives every contributor and CI runner
+helmfile, yq and jq — in `.mise.toml` gives every contributor and CI runner
 byte-identical tool versions with a single `mise install`, instead of "works on
 my machine" version drift. The same file also defines the `up` / `down` /
 `down-full` lifecycle tasks (`mise run …`).
