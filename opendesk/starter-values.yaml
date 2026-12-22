@@ -1,5 +1,5 @@
 # ═════════════════════════════════════════════════════════════════════════════
-# openDesk starter values — video chat and mail backend omitted
+# openDesk starter values — video chat, mail backend and ClamAV omitted
 #
 # This is a Helmfile environment values fragment for the openDesk deployment
 # repository (https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk).
@@ -43,14 +43,25 @@ apps:
   # working. Its webmail module has no IMAP/SMTP backend behind it, so the
   # mail tile is non-functional, and no notification or password-reset
   # emails are sent (OpenProject, Nextcloud, Nubus self-service).
-  # To add mail later: re-enable dovecot, postfix and clamav, configure an
-  # SMTP smarthost (README 5.5), and reapply helmfile.
+  # To add mail later: re-enable dovecot and postfix, turn virus scanning
+  # back on (see below), configure an SMTP smarthost (README 5.5), and
+  # reapply helmfile.
   dovecot:
     enabled: false
   postfix:
     enabled: false
 
-  # ClamAV only scans mail attachments in openDesk — idle without a mail
-  # backend. Re-enable together with dovecot/postfix.
-  clamav:
+  # ── Virus scanning: omitted ──────────────────────────────────────────────
+  # ClamAV scans Nextcloud uploads and Open-Xchange attachment downloads
+  # (via ICAP) as well as mail passing through Postfix (via milter). With it
+  # disabled, files uploaded to Nextcloud are NOT checked for malware.
+  # clamavDistributed, the scalable variant, is already off by default.
+  # To turn scanning back on: remove this toggle AND the `antivirus:` block.
+  clamavSimple:
     enabled: false
+
+# An empty ICAP host switches scanning off in Nextcloud and Open-Xchange.
+# Without it they would keep contacting the ClamAV service disabled above.
+antivirus:
+  icap:
+    host: ""
