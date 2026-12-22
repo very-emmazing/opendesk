@@ -12,7 +12,8 @@
 # Invoked via `mise run opendesk`. Safe to re-run at any time — helmfile
 # converges the release set (also how you roll out values changes).
 #
-# Requirements: git, helmfile, kubectl (provisioned by `mise install`),
+# Requirements: git; helm, helmfile, kubectl, yq (provisioned by `mise install`);
+# the helm-diff plugin (installed once by hand, see HELM_DIFF_VERSION below);
 # MASTER_PASSWORD in the environment (mise loads it from .mise.local.toml),
 # and kubeconfig.yaml at the repo root (written by `mise run up`).
 #
@@ -29,6 +30,12 @@ DEPLOY_REPO="${OPENDESK_DEPLOY_REPO:-https://gitlab.opencode.de/bmi/opendesk/dep
 DEPLOY_REF="${OPENDESK_DEPLOY_REF:-}"
 CLONE_DIR="${REPO_ROOT}/.opendesk-deployment"
 STARTER_VALUES="${REPO_ROOT}/opendesk/starter-values.yaml"
+
+# `helmfile apply` needs the helm-diff plugin. HELM_DIFF_VERSION is the version
+# openDesk's release CI uses; anything >= HELM_DIFF_MIN is accepted (openDesk's
+# docs/requirements.md).
+HELM_DIFF_VERSION="3.15.0"
+HELM_DIFF_MIN="3.11.0"
 
 # ── Preconditions ─────────────────────────────────────────────────────────────
 export KUBECONFIG="${REPO_ROOT}/kubeconfig.yaml"
@@ -51,6 +58,23 @@ for tool in git helmfile kubectl; do
     exit 1
   fi
 done
+
+# Also required by the openDesk deployment (its docs/requirements.md).
+for tool in helm yq; do
+  if ! command -v "${tool}" >/dev/null; then
+    echo "ERROR: ${tool} not found on PATH — run \`mise install\`." >&2
+    exit 1
+  fi
+done
+
+helm_diff_installed="$(helm plugin list | awk '$1 == "diff" { print $2 }')"
+if [[ -z "${helm_diff_installed}" ]] \
+  || [[ "$(printf '%s\n' "${HELM_DIFF_MIN}" "${helm_diff_installed}" | sort -V | head -n1)" != "${HELM_DIFF_MIN}" ]]; then
+  echo "ERROR: helm-diff >= ${HELM_DIFF_MIN} is required, found: ${helm_diff_installed:-none}." >&2
+  [[ -n "${helm_diff_installed}" ]] && echo "       Remove the old one first: mise exec -- helm plugin uninstall diff" >&2
+  echo "       Install it: mise exec -- helm plugin install https://github.com/databus23/helm-diff --version v${HELM_DIFF_VERSION}" >&2
+  exit 1
+fi
 
 if [[ ! -f "${STARTER_VALUES}" ]]; then
   echo "ERROR: ${STARTER_VALUES} not found." >&2
