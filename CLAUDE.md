@@ -69,6 +69,7 @@ Re-init before validate/plan so the new versions are fetched:
 
 Normal use goes through the mise tasks, which wrap the above:
 
+- `mise run preflight` — read-only check of credentials, SSH key and server availability; also the first step of `up`.
 - `mise run up` — build everything (snapshot auto-build → cluster → platform).
 - `mise run down` — remove everything (PVCs + CSI volumes → platform → cluster).
 - `mise run down-full` — also delete the MicroOS snapshot.

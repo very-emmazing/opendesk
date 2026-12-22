@@ -132,7 +132,12 @@ live centrally in [`root.hcl`](./root.hcl) — edit them there.
 mise run up
 ```
 
-That's it — the build is fully automatic. `mise run up` runs
+That's it — the build is fully automatic. `mise run up` first runs a read-only
+preflight check (`scripts/preflight.sh`, also available as `mise run
+preflight`): credentials, SSH key pair, server type availability, and whether
+running nodes still match the configuration. It stops before anything is built
+if one of them would break the run. Hetzner's per-project limits cannot be
+queried, so it only prints the vCPU cores needed. Then it runs
 `terragrunt --non-interactive --working-dir live run --all -- apply`,
 and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
 

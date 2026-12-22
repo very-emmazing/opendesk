@@ -58,9 +58,16 @@ jq = "1.8.2"
 # --working-dir live scopes the run to the two units under live/ and keeps the
 # root.hcl (which only holds shared config) out of the run queue.
 
+[tasks.preflight]
+description = "Check credentials, SSH key and server availability; changes nothing"
+run = "./scripts/preflight.sh"
+
 [tasks.up]
-description = "Build everything: MicroOS snapshot (if missing) → cluster → platform"
-run = "terragrunt --non-interactive --working-dir live run --all -- apply"
+description = "Build everything: preflight → MicroOS snapshot (if missing) → cluster → platform"
+run = [
+  "./scripts/preflight.sh",
+  "terragrunt --non-interactive --working-dir live run --all -- apply",
+]
 
 [tasks.down]
 description = "Remove everything: openDesk PVCs + CSI volumes → platform → cluster"
