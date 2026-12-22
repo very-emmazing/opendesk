@@ -455,7 +455,7 @@ Manual equivalent, if you prefer doing it by hand:
 |---|---|
 | mise | Provisions the pinned toolchain (`mise install`) |
 | OpenTofu ≥ 1.10.1 | Installed by mise; driven by Terragrunt (`terraform_binary = "tofu"`) |
-| Terragrunt ~ 1.1 | Installed by mise; orchestrates the units + lifecycle hooks |
+| Terragrunt ~ 1.2 | Installed by mise; orchestrates the units + lifecycle hooks |
 | Packer + jq | Installed by mise; used by the automatic snapshot build / cleanup scripts |
 | Helm 3.20.0, Helmfile 1.3.2, yq 4.52.4 | Installed by mise; same versions as openDesk's release CI. openDesk requires Helm ≥ 3.17.3 and < 4 (not 3.18.0 or 3.20.1), Helmfile ≥ 1.0.0, yq ≥ 4.52.4 |
 | helm-diff ≥ 3.11.0 | Helm plugin, installed once by hand (Step 0, v3.15.0); `mise run opendesk` checks it |

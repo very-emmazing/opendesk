@@ -15,18 +15,18 @@
 # the `tofu` binary via terraform_binary = "tofu" in terragrunt.hcl.
 # NOTE: mise's aqua backend requires exact patch versions — fuzzy minor pins
 # (e.g. "1.8") do not resolve. Bump these deliberately when upgrading.
-opentofu = "1.10.10"
+opentofu = "1.13.13"
 
 # Terragrunt orchestrates the OpenTofu units under live/ and wires the
 # cluster → platform dependency. v1.x CLI: `run --all <cmd>` (was `run-all`),
 # `--non-interactive`/`--working-dir` (dropped the `--terragrunt-` prefix),
 # `hcl fmt` (was `hclfmt`), and the root config is named root.hcl.
-terragrunt = "1.1.0"
+terragrunt = "1.2.4"
 
 # Packer builds the MicroOS snapshot in Hetzner (prerequisite for the cluster
 # module). Built automatically when missing by scripts/ensure-microos-snapshot.sh,
 # which runs as a Terragrunt before_hook on `apply` of the cluster unit.
-packer = "1.15.4"
+packer = "1.16.3"
 
 # Cluster tooling for the post-apply verification and the openDesk helmfile step.
 # kubectl is pinned within one minor of the cluster's k3s channel (v1.33, set
