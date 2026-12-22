@@ -205,11 +205,15 @@ the release set, which is also how values changes are rolled out. Overrides:
 `OPENDESK_DEPLOY_REPO` (deployment repo URL) and `OPENDESK_DEPLOY_REF`
 (tag/branch to deploy, default: default branch).
 
-**Starter profile — video chat and mail backend omitted.** The script injects
+**Starter profile — video chat, mail backend and virus scanning omitted.** The
+script injects
 [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml) via helmfile's
 `--state-values-file` flag, which disables Jitsi (video conferencing),
-Dovecot + Postfix (mail backend) and ClamAV (mail attachment scanning)
-without modifying any file inside the clone. Open-Xchange stays enabled so
+Dovecot + Postfix (mail backend) and ClamAV (virus scanning)
+without modifying any file inside the clone. Without ClamAV, files uploaded to
+Nextcloud are not checked for malware; the profile also empties
+`antivirus.icap.host` so that Nextcloud and Open-Xchange do not contact the
+missing scanner. Open-Xchange stays enabled so
 calendar and address book keep working — only its webmail tile is
 non-functional, and no notification/password-reset emails are sent. All
 `apps.<name>.enabled` toggles and their defaults are listed in the deployment
@@ -299,8 +303,10 @@ skipped**: Postfix is disabled, so there is nothing to point at a smarthost.
 Password-reset emails, OpenProject notifications, and calendar invites are
 simply not sent.
 
-To add mail later: re-enable `dovecot`, `postfix` and `clamav` in your
-helmfile environment values, then configure the smarthost. Edit
+To add mail later: re-enable `dovecot` and `postfix` in your helmfile
+environment values, and remove both the `clamavSimple` toggle and the
+`antivirus` block to turn virus scanning back on (Postfix expects the ClamAV
+milter by default). Then configure the smarthost. Edit
 `helmfile/environments/default/functional.yaml.gotmpl` in your openDesk repo:
 
 ```yaml
