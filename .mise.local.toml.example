@@ -34,14 +34,14 @@ MASTER_PASSWORD = "CHOOSE_A_STRONG_PASSWORD"
 
 # Cloudflare Zone ID for heinle.eu.org.
 # Dashboard → heinle.eu.org → Overview → Zone ID (right sidebar).
-TF_VAR_cloudflare_zone_id = "YOUR_CLOUDFLARE_ZONE_ID_FOR_HEINLE_CC"
+TF_VAR_cloudflare_zone_id = "YOUR_CLOUDFLARE_ZONE_ID"
 
 # Email for the Let's Encrypt ACME account (receives expiry warnings).
 TF_VAR_letsencrypt_email = "you@example.com"
 
 # ── Optional overrides ────────────────────────────────────────────────────────
 # Most tunables (cluster_name, location, node sizes, lb_type, base_domain) are
-# set centrally in terragrunt.hcl. Uncomment any variable here to override it.
+# set centrally in root.hcl. Uncomment any variable here to override it.
 
 # TF_VAR_agent_count = "4"
 # TF_VAR_location = "fsn1"

@@ -5,29 +5,24 @@ variable "kube_host" {
 }
 
 variable "kube_cluster_ca_certificate" {
-  description = "Base64 PEM cluster CA certificate. Supplied by the cluster module output kube_cluster_ca_certificate."
+  description = "PEM cluster CA certificate (raw PEM, already base64-decoded by kube-hetzner). Supplied by the cluster module output kube_cluster_ca_certificate."
   type        = string
   sensitive   = true
 }
 
 variable "kube_client_certificate" {
-  description = "Base64 PEM client certificate. Supplied by the cluster module output kube_client_certificate."
+  description = "PEM client certificate (raw PEM, already base64-decoded). Supplied by the cluster module output kube_client_certificate."
   type        = string
   sensitive   = true
 }
 
 variable "kube_client_key" {
-  description = "Base64 PEM client private key. Supplied by the cluster module output kube_client_key."
+  description = "PEM client private key (raw PEM, already base64-decoded). Supplied by the cluster module output kube_client_key."
   type        = string
   sensitive   = true
 }
 
 # ── Hetzner Load Balancer references (from cluster module) ─────────────────────
-variable "lb_id" {
-  description = "ID of the Hetzner Load Balancer. Applied to haproxy-ingress via the load-balancer.hetzner.cloud/name Service annotation so CCM binds the Service to the pre-provisioned LB."
-  type        = string
-}
-
 variable "lb_ipv4" {
   description = "Public IPv4 address of the Hetzner Load Balancer. Used as the target of the Cloudflare A records."
   type        = string

@@ -71,12 +71,8 @@ dependency "cluster" {
       BYvJ6DgGELOZrG1PbH0ztObrMSplSXyrXczK/DA1UIHrdNK+yCY0tVjb
       -----END PRIVATE KEY-----
     PEM
-    network_id                  = "0"
-    lb_id                       = "0"
     lb_ipv4                     = "203.0.113.1" # TEST-NET-3 placeholder
     lb_name                     = "opendesk-eval-ingress"
-    cluster_name                = "opendesk-eval"
-    kubeconfig_path             = "/tmp/kubeconfig.yaml"
   }
 }
 
@@ -86,7 +82,6 @@ inputs = {
   kube_client_certificate     = dependency.cluster.outputs.kube_client_certificate
   kube_client_key             = dependency.cluster.outputs.kube_client_key
 
-  lb_id   = dependency.cluster.outputs.lb_id
   lb_ipv4 = dependency.cluster.outputs.lb_ipv4
   lb_name = dependency.cluster.outputs.lb_name
 }

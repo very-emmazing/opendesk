@@ -2,7 +2,7 @@
 
 Infrastructure-as-Code that provisions an ephemeral multi-node Kubernetes
 cluster on Hetzner Cloud and prepares it as a platform for evaluating
-[openDesk](https://zendis.de/opendesk) (the ZenDiS sovereign workplace suite).
+[openDesk](https://zendis.de/opendesk) (the open workplace suite by ZenDiS).
 
 The stack is built with **OpenTofu** (not Terraform), orchestrated by
 **Terragrunt**, with the whole toolchain pinned via **mise**.
@@ -238,20 +238,23 @@ No other overrides are needed: openDesk's defaults for the ingress class
 (`haproxy`), the storage class (cluster default, here `hcloud-volumes`) and the
 certificate issuer (`letsencrypt-prod`) already match this cluster.
 
-Manual equivalent, if you prefer doing it by hand:
+Manual equivalent, if you prefer doing it by hand (`IAC_REPO` is your checkout
+of **this** repository — named `opendesk-deployment` for the clone to avoid
+colliding with this repo's directory name):
 
 ```bash
-git clone https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git
-cd opendesk
+git clone https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git opendesk-deployment
+cd opendesk-deployment
 
+export IAC_REPO="/path/to/this-iac-repo"
 # Base domain for all service subdomains (default: opendesk.internal).
 export DOMAIN=od.heinle.eu.org
 # Seeds ALL openDesk secrets; no default. Keep it: the same seed reproduces
 # the same secrets.
 export MASTER_PASSWORD="<choose-a-strong-password>"
-export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
+export KUBECONFIG="${IAC_REPO}/kubeconfig.yaml"
 
-helmfile --state-values-file /path/to/opendesk/opendesk/starter-values.yaml \
+helmfile --state-values-file "${IAC_REPO}/opendesk/starter-values.yaml" \
   apply -e dev -n opendesk
 ```
 
@@ -398,7 +401,7 @@ reliable once TURN is configured, 5.6) and password-reset email delivery
 | Topic | What |
 |---|---|
 | **External IdP** | Federate Keycloak with Azure AD / Okta via OIDC or SAML. Keycloak admin console: `https://keycloak.od.heinle.eu.org/admin` (user: `kcadmin`, password in the `ums-keycloak` pod env). |
-| **Matrix federation** | Set `functional.matrix.federation.enabled: true` in helmfile values to allow Element users to chat across Matrix servers. |
+| **Matrix federation** | openDesk ships with Matrix federation off. The toggle lives in the deployment repo's environment values (see its docs for the key in your version); set it via `opendesk/starter-values.yaml` to let Element users chat across Matrix servers. |
 | **Separate mail domain** | By default addresses are `user@od.heinle.eu.org`. A dedicated `mail.od.heinle.eu.org` subdomain can be configured for outbound mail identity. |
 | **Monitoring** | openDesk exposes Prometheus metrics. Add a Prometheus + Grafana stack separately; nothing is wired up by default. |
 | **Backups** | All state lives in hcloud-volumes PVCs. Set up snapshot schedules in the Hetzner console or deploy Velero before going beyond eval. |
@@ -516,8 +519,8 @@ as environment variables automatically.
 | `TF_VAR_cloudflare_api_token` | env | — | Cloudflare token, Zone.DNS:Edit on heinle.eu.org (secret) |
 | `TF_VAR_cloudflare_zone_id` | env | — | Cloudflare Zone ID for heinle.eu.org |
 | `TF_VAR_letsencrypt_email` | env | — | Email for the ACME account |
-| `ssh_public_key_path` | env (optional) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
-| `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
+| `ssh_public_key_path` | root.hcl (env override) | `~/.ssh/id_ed25519.pub` | SSH public key for node access |
+| `ssh_private_key_path` | root.hcl (env override) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
 | `cluster_name` | root.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
 | `control_plane_type` | root.hcl | `cx23` | Control-plane server type (x86 only) |
 | `agent_type` | root.hcl | `cpx42` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
@@ -642,7 +645,8 @@ Benefits over the single-node DaemonSet approach:
 - **No node firewall changes**: the LB routes via the cluster's private network
   (`use-private-ip: "true"`); ports 80/443 do not need to be open on
   individual nodes.
-- **High availability**: two haproxy replicas across different worker nodes; LB
+- **High availability**: two haproxy replicas (the scheduler normally spreads
+  them across workers, though no hard anti-affinity is enforced); LB
   health-checks remove unhealthy targets automatically.
 
 The `lb11` type costs ~€6/month — a reasonable trade-off for the stability
