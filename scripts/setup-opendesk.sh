@@ -13,7 +13,7 @@
 # converges the release set (also how you roll out values changes).
 #
 # Requirements: git; helm, helmfile, kubectl, yq (provisioned by `mise install`);
-# the helm-diff plugin (installed once by hand, see HELM_DIFF_VERSION below);
+# the helm-diff plugin (installed automatically if missing);
 # MASTER_PASSWORD in the environment (mise loads it from .mise.local.toml),
 # and kubeconfig.yaml at the repo root (written by `mise run up`).
 #
@@ -79,12 +79,15 @@ for tool in helm yq; do
   fi
 done
 
-helm_diff_installed="$(helm plugin list | awk '$1 == "diff" { print $2 }')"
-if [[ -z "${helm_diff_installed}" ]] \
-  || [[ "$(printf '%s\n' "${HELM_DIFF_MIN}" "${helm_diff_installed}" | sort -V | head -n1)" != "${HELM_DIFF_MIN}" ]]; then
+helm_diff_version() { helm plugin list | awk '$1 == "diff" { print $2 }'; }
+if [[ -z "$(helm_diff_version)" ]]; then
+  echo "Installing the helm-diff plugin v${HELM_DIFF_VERSION} ..."
+  helm plugin install https://github.com/databus23/helm-diff --version "v${HELM_DIFF_VERSION}"
+fi
+helm_diff_installed="$(helm_diff_version)"
+if [[ "$(printf '%s\n' "${HELM_DIFF_MIN}" "${helm_diff_installed}" | sort -V | head -n1)" != "${HELM_DIFF_MIN}" ]]; then
   echo "ERROR: helm-diff >= ${HELM_DIFF_MIN} is required, found: ${helm_diff_installed:-none}." >&2
-  [[ -n "${helm_diff_installed}" ]] && echo "       Remove the old one first: mise exec -- helm plugin uninstall diff" >&2
-  echo "       Install it: mise exec -- helm plugin install https://github.com/databus23/helm-diff --version v${HELM_DIFF_VERSION}" >&2
+  echo "       Remove it, then re-run: mise exec -- helm plugin uninstall diff" >&2
   exit 1
 fi
 
@@ -124,6 +127,22 @@ echo "Starter profile: ${STARTER_VALUES} (video chat + mail transport disabled)"
   helmfile --state-values-file "${STARTER_VALUES}" apply -e dev -n opendesk
 )
 
+# ── Office integration ────────────────────────────────────────────────────────
+# Nextcloud asks Collabora for its capabilities once an hour, and the first time
+# usually before Collabora is up. Until then it offers no office files. Run that
+# job now that both are ready. Not fatal: Nextcloud retries, and verify reports it.
+echo "Connecting Nextcloud to Collabora ..."
+kubectl -n opendesk rollout status deploy/collabora deploy/opendesk-nextcloud-aio --timeout=10m
+# shellcheck disable=SC2016  # expanded inside the pod
+kubectl -n opendesk exec deploy/opendesk-nextcloud-aio -- sh -c '
+  cd /var/www/html &&
+  id="$(php occ background-job:list --class="OCA\\Richdocuments\\Backgroundjobs\\ObtainCapabilities" --output=json | sed -n "s/.*\"id\":\"\([0-9]*\)\".*/\1/p")" &&
+  php occ background-job:execute "$id" --force-execute' >/dev/null \
+  || echo "WARN: could not refresh it; Nextcloud retries within an hour." >&2
+
+# ── Verify ────────────────────────────────────────────────────────────────────
+"${REPO_ROOT}/scripts/verify-opendesk.sh"
+
 # ── Next steps ────────────────────────────────────────────────────────────────
 cat <<EOF
 
@@ -132,5 +151,5 @@ openDesk deployed. Next steps (README Step 5):
   Admin password:  kubectl -n opendesk get secret ums-nubus-credentials \\
                      -o jsonpath='{.data.administrator_password}' | base64 -d
   Pod status:      kubectl -n opendesk get pods
-                   (allow 5-10 min for init containers/migrations to finish)
+  Check again:     mise run verify
 EOF

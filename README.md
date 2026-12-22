@@ -46,7 +46,9 @@ step stays outside the IaC; only its invocation is scripted.
 ├── scripts/
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
 │   ├── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
-│   └── setup-opendesk.sh            # `mise run opendesk`: clone deployment repo + helmfile apply
+│   ├── preflight.sh                 # `mise run preflight`: read-only check before `up`
+│   ├── setup-opendesk.sh            # `mise run opendesk`: clone deployment repo + helmfile apply
+│   └── verify-opendesk.sh           # `mise run verify`: read-only check after the deployment
 ├── opendesk/
 │   └── starter-values.yaml     # helmfile values fragment: video chat + mail transport disabled
 ├── modules/
@@ -85,9 +87,6 @@ curl https://mise.run | sh
 cd opendesk
 mise trust          # approve this repo's .mise.toml
 mise install        # installs opentofu, terragrunt, packer, kubectl, helm, helmfile, yq, jq
-
-# Helm plugin needed by `mise run opendesk` (one-time; not managed by mise)
-mise exec -- helm plugin install https://github.com/databus23/helm-diff --version v3.15.0
 
 mise exec -- tofu version
 mise exec -- terragrunt --version
@@ -209,7 +208,9 @@ The script clones the openDesk deployment repository into
 `.opendesk-deployment/` (gitignored; updated on re-runs), points `KUBECONFIG`
 at the `kubeconfig.yaml` written by `mise run up`, sets `DOMAIN` from
 `base_domain` in `root.hcl`, and runs `helmfile apply -e dev -n opendesk`.
-Re-run it any time — helmfile converges the release set, which is also how
+At the end it loads the office integration in Nextcloud and runs `mise run
+verify`, a read-only check of pods, certificate, user and portal sync, office
+and the public pages. Re-run it any time — helmfile converges the release set, which is also how
 values changes are rolled out. Overrides:
 `OPENDESK_DEPLOY_REPO` (deployment repo URL) and `OPENDESK_DEPLOY_REF`
 (tag/branch to deploy, default: the release pinned in the script).
@@ -465,7 +466,7 @@ Manual equivalent, if you prefer doing it by hand:
 | Terragrunt ~ 1.2 | Installed by mise; orchestrates the units + lifecycle hooks |
 | Packer + jq | Installed by mise; used by the automatic snapshot build / cleanup scripts |
 | Helm 3.20.0, Helmfile 1.3.2, yq 4.52.4 | Installed by mise; same versions as openDesk's release CI. openDesk requires Helm ≥ 3.17.3 and < 4 (not 3.18.0 or 3.20.1), Helmfile ≥ 1.0.0, yq ≥ 4.52.4 |
-| helm-diff ≥ 3.11.0 | Helm plugin, installed once by hand (Step 0, v3.15.0); `mise run opendesk` checks it |
+| helm-diff ≥ 3.11.0 | Helm plugin; `mise run opendesk` installs v3.15.0 if it is missing |
 | Hetzner Cloud account | **Dedicated project** recommended; API token with Read & Write scope |
 | Cloudflare account | Zone `heinle.eu.org` managed in Cloudflare |
 | Cloudflare API token | Scope: `Zone.DNS:Edit` on `heinle.eu.org` only |
