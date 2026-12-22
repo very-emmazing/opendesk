@@ -27,7 +27,8 @@
 # step 2 deletes EVERY volume in the project whose name starts with "pvc-".
 #
 # Requirements: curl, jq, kubectl (provisioned by `mise install`) and
-# HCLOUD_TOKEN or TF_VAR_hcloud_token in the environment.
+# HCLOUD_TOKEN or TF_VAR_hcloud_token in the environment (run it through
+# scripts/with-secrets.sh).
 # ═════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -42,7 +43,7 @@ fi
 TOKEN="${HCLOUD_TOKEN:-${TF_VAR_hcloud_token:-}}"
 if [[ -z "${TOKEN}" ]]; then
   echo "ERROR: HCLOUD_TOKEN / TF_VAR_hcloud_token is not set." >&2
-  echo "       Copy .mise.local.toml.example to .mise.local.toml and fill it in." >&2
+  echo "       Run this through ./scripts/with-secrets.sh." >&2
   exit 1
 fi
 

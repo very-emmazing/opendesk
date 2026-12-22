@@ -1,0 +1,28 @@
+# Secrets for this repository: Bitwarden item/field names only, never values.
+# fnox reads the values through the Bitwarden CLI (`bw`) when a command needs
+# them; see README Step 1. Non-secret, account-specific values (zone ID, email,
+# SSH key paths) live in .mise.local.toml.
+
+[providers.bitwarden]
+type = "bitwarden"
+
+# Hetzner Cloud API token (Read & Write), under two names: HCLOUD_TOKEN is read
+# by packer and the hcloud CLI, TF_VAR_hcloud_token by OpenTofu/Terragrunt.
+[secrets.HCLOUD_TOKEN]
+provider = "bitwarden"
+value = "openDesk IaC Hetzner/password"
+
+[secrets.TF_VAR_hcloud_token]
+provider = "bitwarden"
+value = "openDesk IaC Hetzner/password"
+
+# Cloudflare API token, Zone.DNS:Edit on the DNS zone only.
+[secrets.TF_VAR_cloudflare_api_token]
+provider = "bitwarden"
+value = "openDesk IaC Cloudflare/password"
+
+# Seeds ALL openDesk secrets. Never change it while a deployment exists: the
+# same seed reproduces the same secrets.
+[secrets.MASTER_PASSWORD]
+provider = "bitwarden"
+value = "openDesk IaC Master Password/password"

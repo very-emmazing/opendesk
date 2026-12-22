@@ -10,7 +10,7 @@
 # as TF_VAR_* environment variables and flow through automatically:
 #   TF_VAR_hcloud_token, TF_VAR_cloudflare_api_token,
 #   TF_VAR_cloudflare_zone_id, TF_VAR_letsencrypt_email
-# See .mise.local.toml.example.
+# Secrets come from Bitwarden (fnox.toml), the rest from .mise.local.toml.
 # ═════════════════════════════════════════════════════════════════════════════
 
 # Drive OpenTofu, not Terraform. Requires `tofu` on PATH (provided by mise).

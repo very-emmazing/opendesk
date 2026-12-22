@@ -20,7 +20,10 @@ backend.tf
 # the README for how to (re)generate it.
 
 # ── Secrets / mise local config ───────────────────────────────────────────────
-# Real secrets live in .mise.local.toml (TF_VAR_* entries); the .example IS committed.
+# Account-specific values live in .mise.local.toml; the .example IS committed.
+# Secrets live in Bitwarden; fnox.toml holds only item names and IS committed.
+fnox.local.toml
+.fnox.local.toml
 .mise.local.toml
 !.mise.local.toml.example
 # Legacy *.tfvars and .env (kept ignored in case any are created locally).

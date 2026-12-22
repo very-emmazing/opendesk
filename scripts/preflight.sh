@@ -45,7 +45,7 @@ if [[ -n "${missing}" ]]; then
 fi
 ok "all found"
 
-echo "Settings (.mise.local.toml)"
+echo "Settings (Bitwarden, .mise.local.toml)"
 unset_vars=""
 for name in TF_VAR_hcloud_token TF_VAR_cloudflare_api_token TF_VAR_cloudflare_zone_id TF_VAR_letsencrypt_email; do
   value="${!name:-}"
