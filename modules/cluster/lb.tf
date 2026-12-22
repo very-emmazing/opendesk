@@ -24,6 +24,12 @@ resource "hcloud_load_balancer" "ingress" {
     cluster = var.cluster_name
     role    = "ingress"
   }
+
+  # The CCM marks the Load Balancer it manages with this label. Leave it alone,
+  # otherwise every apply removes it again.
+  lifecycle {
+    ignore_changes = [labels["hcloud-ccm/service-uid"]]
+  }
 }
 
 # Attach the LB to the cluster's private network.

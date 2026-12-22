@@ -15,30 +15,38 @@
 # the `tofu` binary via terraform_binary = "tofu" in terragrunt.hcl.
 # NOTE: mise's aqua backend requires exact patch versions — fuzzy minor pins
 # (e.g. "1.8") do not resolve. Bump these deliberately when upgrading.
-opentofu = "1.10.10"
+opentofu = "1.13.13"
 
 # Terragrunt orchestrates the OpenTofu units under live/ and wires the
 # cluster → platform dependency. v1.x CLI: `run --all <cmd>` (was `run-all`),
 # `--non-interactive`/`--working-dir` (dropped the `--terragrunt-` prefix),
 # `hcl fmt` (was `hclfmt`), and the root config is named root.hcl.
-terragrunt = "1.1.0"
+terragrunt = "1.2.4"
 
 # Packer builds the MicroOS snapshot in Hetzner (prerequisite for the cluster
 # module). Built automatically when missing by scripts/ensure-microos-snapshot.sh,
 # which runs as a Terragrunt before_hook on `apply` of the cluster unit.
-packer = "1.15.4"
+packer = "1.16.3"
 
 # Cluster tooling for the post-apply verification and the openDesk helmfile step.
-# kubectl is pinned within one minor of the cluster's k3s channel (v1.33, set
+# kubectl is pinned within one minor of the cluster's k3s channel (v1.36, set
 # explicitly in modules/cluster/main.tf) to stay inside the supported skew.
-kubectl  = "1.34.9"
-helm     = "3.16.4"
-helmfile = "0.168.0"
+kubectl  = "1.36.8"
+
+# openDesk deploy tools. These match the versions openDesk's own release CI uses
+# (components/platform-development/images/helm 1.4.0) and satisfy its
+# docs/requirements.md: Helm >= 3.17.3 and < 4 (NOT 3.18.0 or 3.20.1),
+# Helmfile >= 1.0.0, yq >= 4.52.4. Check both before bumping.
+# The helm-diff plugin is not a mise tool; scripts/setup-opendesk.sh installs it.
+helm     = "3.20.0"
+helmfile = "1.3.2"
+yq       = "4.52.4"
 
 # jq is used by the lifecycle scripts under scripts/ (Hetzner API responses).
 jq = "1.8.2"
 
 [env]
+KUBECONFIG = "{{config_root}}/kubeconfig.yaml"
 # Secrets and account-specific values are NOT stored here — they live in
 # .mise.local.toml (gitignored). Copy .mise.local.toml.example there and fill
 # in real values; mise injects them as environment variables automatically.
@@ -51,9 +59,16 @@ jq = "1.8.2"
 # --working-dir live scopes the run to the two units under live/ and keeps the
 # root.hcl (which only holds shared config) out of the run queue.
 
+[tasks.preflight]
+description = "Check credentials, SSH key and server availability; changes nothing"
+run = "./scripts/preflight.sh"
+
 [tasks.up]
-description = "Build everything: MicroOS snapshot (if missing) → cluster → platform"
-run = "terragrunt --non-interactive --working-dir live run --all -- apply"
+description = "Build everything: preflight → MicroOS snapshot (if missing) → cluster → platform"
+run = [
+  "./scripts/preflight.sh",
+  "terragrunt --non-interactive --working-dir live run --all -- apply",
+]
 
 [tasks.down]
 description = "Remove everything: openDesk PVCs + CSI volumes → platform → cluster"
@@ -70,5 +85,9 @@ run = [
 # architecture decisions). Kept separate from `up` on purpose: a failed
 # 35-chart helmfile apply should not look like an infra failure.
 [tasks.opendesk]
-description = "Deploy openDesk onto the running cluster (starter profile: no video chat, no mail backend)"
+description = "Deploy openDesk onto the running cluster (starter profile: no video chat, no mail transport)"
 run = "./scripts/setup-opendesk.sh"
+
+[tasks.verify]
+description = "Check that openDesk really works: pods, certificate, user sync, office, public pages"
+run = "./scripts/verify-opendesk.sh"

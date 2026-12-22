@@ -42,13 +42,13 @@ jobs:
       TF_VAR_ssh_private_key_path: "/tmp/ci_ed25519"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Generate throwaway SSH key (for file() reads at plan time)
         run: ssh-keygen -t ed25519 -N "" -f /tmp/ci_ed25519 -q
 
       - name: Install pinned toolchain with mise
-        uses: jdx/mise-action@v2
+        uses: jdx/mise-action@v5
         with:
           # Only the IaC binaries are needed for CI; skip packer/kubectl/etc.
           install_args: "opentofu terragrunt"

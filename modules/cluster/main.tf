@@ -1,6 +1,6 @@
 # ═════════════════════════════════════════════════════════════════════════════
 # k3s cluster on Hetzner Cloud
-# Module: kube-hetzner/kube-hetzner/hcloud  v3.0.0
+# Module: kube-hetzner/kube-hetzner/hcloud  v3.4.0
 #
 # v3 upgrade notes (vs v2.20.0):
 #   - initial_k3s_channel        → k3s_channel
@@ -17,7 +17,7 @@
 
 module "kube_hetzner" {
   source  = "kube-hetzner/kube-hetzner/hcloud"
-  version = "3.0.0"
+  version = "3.4.0"
 
   providers = {
     hcloud = hcloud
@@ -65,14 +65,14 @@ module "kube_hetzner" {
   ]
 
   # ── Agent (worker) node pool ───────────────────────────────────────────────
-  # Three cx43 nodes (8 vCPU / 16 GB RAM each) = 24 vCPU / 48 GB for
+  # Three cpx42 nodes (8 vCPU / 16 GB RAM each) = 24 vCPU / 48 GB for
   # openDesk workloads. The evaluation minimum is 12 vCPU / 32 GB.
   # NOTE: cx33 is only 4 vCPU / 8 GB — three of them (24 GB total) fall BELOW
   # the openDesk RAM minimum. Do not downsize the agents below 32 GB total.
   agent_nodepools = [
     {
       name        = "workers-${var.location}"
-      server_type = var.agent_type # default: cx43
+      server_type = var.agent_type # default: cpx42
       location    = var.location   # default: nbg1
       labels      = []
       taints      = []
@@ -120,23 +120,25 @@ module "kube_hetzner" {
   # (…/download/<version>/kured-<version>-combined.yaml), so "v1.22.1" builds a
   # URL that 404s; the "Not Found" body then lands in kured-base.yaml and
   # kustomize aborts with "must be a directory to be a root".
-  hetzner_ccm_version = "v1.33.0" # hcloud cloud controller manager
-  hetzner_csi_version = "v2.21.2" # hcloud CSI block-storage driver
-  kured_version       = "1.22.1"  # Kubernetes reboot daemon (no "v" prefix!)
+  hetzner_ccm_version = "v1.39.3" # hcloud cloud controller manager
+  hetzner_csi_version = "v2.25.0" # hcloud CSI block-storage driver
+  kured_version       = "1.23.0"  # Kubernetes reboot daemon (no "v" prefix!)
 
   # Pin the k3s minor channel explicitly so a module upgrade cannot silently
   # change the cluster version. kubectl in .mise.toml is pinned within one minor
   # of this to respect the version skew policy.
   # (v3 rename: this input was initial_k3s_channel in v2.)
-  k3s_channel = "v1.33"
+  # v1.36 rather than the newest line: openDesk requires >= 1.33 and validates its
+  # manifests against 1.33 only, and every component pinned above supports 1.36.
+  k3s_channel = "v1.36"
 
   # cert-manager: the platform module hard-depends on it (Cloudflare token
-  # Secret + letsencrypt-dns ClusterIssuer live in its namespace), so enable it
+  # Secret + letsencrypt-prod ClusterIssuer live in its namespace), so enable it
   # explicitly rather than relying on the module default. Pin the version —
   # the module default "*" installs whatever is latest at apply time, which is
   # not reproducible.
   enable_cert_manager  = true
-  cert_manager_version = "v1.21.0"
+  cert_manager_version = "v1.22.0"
 
   # ── Firewall exposure ──────────────────────────────────────────────────────
   # Restrict SSH and the Kubernetes API to the operator's network by setting

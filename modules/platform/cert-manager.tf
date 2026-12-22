@@ -30,11 +30,12 @@ resource "kubernetes_secret_v1" "cloudflare_api_token" {
   }
 }
 
-# ── ClusterIssuer: letsencrypt-dns ────────────────────────────────────────────
-# The name "letsencrypt-dns" is the EXACT name that openDesk's Helmfile
-# expects in its Certificate resource manifests. Renaming it will cause
-# openDesk's cert-manager integration to fail silently — certificates will
-# never be issued because no matching ClusterIssuer can be found.
+# ── ClusterIssuer: letsencrypt-prod ────────────────────────────────────────────
+# "letsencrypt-prod" is openDesk's DEFAULT certificate issuerRef.name (see
+# helmfile/environments/default/certificate.yaml.gotmpl → issuerRef.name).
+# Matching that name here means openDesk needs no issuer override. If you rename
+# this issuer, set certificate.issuerRef.name in the openDesk dev environment to
+# the same value, or its Certificates will never be issued (no matching issuer).
 #
 # We use kubectl_manifest (alekc/kubectl provider) rather than
 # kubernetes_manifest (hashicorp/kubernetes) because kubernetes_manifest
@@ -47,7 +48,7 @@ resource "kubectl_manifest" "letsencrypt_dns_issuer" {
     apiVersion: cert-manager.io/v1
     kind: ClusterIssuer
     metadata:
-      name: letsencrypt-dns
+      name: letsencrypt-prod
     spec:
       acme:
         # Let's Encrypt production endpoint — issues publicly trusted certs.
@@ -56,7 +57,7 @@ resource "kubectl_manifest" "letsencrypt_dns_issuer" {
         server: https://acme-v02.api.letsencrypt.org/directory
         email: ${var.letsencrypt_email}
         privateKeySecretRef:
-          name: letsencrypt-dns-account-key
+          name: letsencrypt-prod-account-key
         solvers:
           - dns01:
               cloudflare:

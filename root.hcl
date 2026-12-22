@@ -49,10 +49,11 @@ inputs = {
 
   # Node sizing — x86 only, never CAX/ARM.
   # Hetzner shared-x86 line: cx23 = 2 vCPU/4 GB, cx33 = 4/8, cx43 = 8/16,
-  # cx53 = 16/32. Keep total agent RAM >= 32 GB (openDesk eval minimum).
-  control_plane_type = "cx23" # 2 vCPU / 4 GB  — k3s system only
-  agent_type         = "cx43" # 8 vCPU / 16 GB — openDesk workloads
-  agent_count        = 3      # 3 × cx43 = 24 vCPU / 48 GB total
+  # cx53 = 16/32; cpx42 (AMD) = 8/16, used here because cx43 is often sold out.
+  # Keep total agent RAM >= 32 GB (openDesk eval minimum).
+  control_plane_type = "cx23"  # 2 vCPU / 4 GB  — k3s system only
+  agent_type         = "cpx42" # 8 vCPU / 16 GB — openDesk workloads
+  agent_count        = 3       # 3 × cpx42 = 24 vCPU / 48 GB total
 
   # Hetzner Load Balancer for ingress.
   lb_type = "lb11" # 5 Gbit/s, up to 25 targets

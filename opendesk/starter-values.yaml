@@ -1,5 +1,5 @@
 # ═════════════════════════════════════════════════════════════════════════════
-# openDesk starter values — video chat and mail backend omitted
+# openDesk starter values — video chat, mail transport and ClamAV omitted
 #
 # This is a Helmfile environment values fragment for the openDesk deployment
 # repository (https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk).
@@ -7,12 +7,13 @@
 #
 # How to use (README Step 4):
 #   1. Clone the openDesk deployment repository.
-#   2. Merge the `apps:` block below into its
+#   2. Merge the blocks below into its
 #      `helmfile/environments/dev/values.yaml.gotmpl`
 #      (customise the dev environment — never edit
 #      `helmfile/environments/default/` or your checkout stops tracking
 #      upstream cleanly).
-#   3. Deploy as usual: `helmfile apply -e dev -n opendesk`.
+#   3. Export DOMAIN and MASTER_PASSWORD, then deploy as usual:
+#      `helmfile apply -e dev -n opendesk`.
 #
 # Before applying, cross-check the app keys against
 # `helmfile/environments/default/opendesk_main.yaml.gotmpl` in the
@@ -20,27 +21,69 @@
 # list of `apps.<name>.enabled` toggles and may change between releases.
 # ═════════════════════════════════════════════════════════════════════════════
 
+# ── TLS: one wildcard certificate ──────────────────────────────────────────
+# openDesk's default is a certificate listing every service subdomain. Our
+# ClusterIssuer solves DNS-01 (Cloudflare), so a single *.<domain> certificate
+# works and adding a service never needs a new certificate. The issuer name
+# (letsencrypt-prod), the ingress class (haproxy) and the default StorageClass
+# already match openDesk's defaults and need no override.
+certificate:
+  wildcard: true
+
 apps:
   # ── Video chat: omitted ──────────────────────────────────────────────────
-  # Element (Matrix chat) stays enabled for text messaging, but in-chat
-  # video calls use the Jitsi widget and will be unavailable. No TURN
-  # server is required with Jitsi disabled.
+  # Element (Matrix chat) stays enabled for text messaging, but calls are
+  # unavailable: the Jitsi widget is off here, Element's own calls are off
+  # in the `service:` block below. No TURN server is required.
   jitsi:
     enabled: false
 
-  # ── Mail backend: omitted ────────────────────────────────────────────────
-  # Open-Xchange App Suite stays ENABLED so calendar and address book keep
-  # working. Its webmail module has no IMAP/SMTP backend behind it, so the
-  # mail tile is non-functional, and no notification or password-reset
-  # emails are sent (OpenProject, Nextcloud, Nubus self-service).
-  # To add mail later: re-enable dovecot, postfix and clamav, configure an
-  # SMTP smarthost (README 5.5), and reapply helmfile.
-  dovecot:
-    enabled: false
+  # ── Mail transport: omitted ──────────────────────────────────────────────
+  # Without Postfix no mail is sent or received: the mail tile only shows
+  # empty mailboxes, and no notification or password-reset emails go out
+  # (OpenProject, Nextcloud, Nubus self-service).
+  # Dovecot (mailbox storage) must stay ENABLED: Open-Xchange loads its mail
+  # settings from it at startup, and without it the whole UI fails, calendar
+  # and address book included.
+  # To add mail later: re-enable postfix, turn virus scanning back on (see
+  # below), configure an SMTP smarthost (README 5.5), and reapply helmfile.
   postfix:
     enabled: false
 
-  # ClamAV only scans mail attachments in openDesk — idle without a mail
-  # backend. Re-enable together with dovecot/postfix.
-  clamav:
+  # ── Virus scanning: omitted ──────────────────────────────────────────────
+  # ClamAV scans Nextcloud uploads and Open-Xchange attachment downloads
+  # (via ICAP) as well as mail passing through Postfix (via milter). With it
+  # disabled, files uploaded to Nextcloud are NOT checked for malware.
+  # clamavDistributed, the scalable variant, is already off by default.
+  # To turn scanning back on: remove this toggle AND the `antivirus:` block.
+  clamavSimple:
     enabled: false
+
+# An empty ICAP host switches scanning off in Nextcloud and Open-Xchange.
+# Without it they would keep contacting the ClamAV service disabled above.
+antivirus:
+  icap:
+    host: ""
+
+# ── Element calls: omitted ─────────────────────────────────────────────────
+# By default openDesk creates a second, billed Load Balancer (plus two Primary
+# IPs) for the media ports of Element calls (MatrixRTC SFU). It needs TCP and
+# UDP on one Load Balancer, but Hetzner's do not support UDP. ClusterIP keeps
+# the media ports internal, so chat works and calls do not. The media server
+# itself is scaled to zero: without a public IP it exits at startup.
+service:
+  type:
+    matrixRTC: ClusterIP
+replicas:
+  matrixRTCSfu: 0
+
+# ── SELinux: LDAP server and notifier share a volume ───────────────────────
+# MicroOS enforces SELinux and gives every pod its own MCS label, so the
+# notifier is denied access to the volume it shares with the LDAP server.
+# User and portal changes then never reach the other services: the portal
+# stays empty. The same fixed label for both restores access.
+seLinuxOptions:
+  umsLdapServer:
+    level: "s0:c381,c671"
+  umsLdapNotifier:
+    level: "s0:c381,c671"

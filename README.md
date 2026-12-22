@@ -13,10 +13,10 @@ The stack is built with **OpenTofu** (not Terraform), orchestrated by
 |---|---|
 | MicroOS node snapshot | `packer/` — built automatically when missing (before-apply hook) |
 | Hetzner nodes, network, firewall | `modules/cluster` (`hcloud` provider) |
-| k3s cluster + cert-manager | `modules/cluster` → `kube-hetzner/kube-hetzner/hcloud` v3.0.0 |
+| k3s cluster + cert-manager | `modules/cluster` → `kube-hetzner/kube-hetzner/hcloud` v3.4.0 |
 | Hetzner Load Balancer (ingress) | `modules/cluster` (`hcloud_load_balancer`) |
 | haproxy-ingress (Deployment, LB Service) | `modules/platform` (`helm_release`) |
-| ClusterIssuer `letsencrypt-dns` + CF token Secret | `modules/platform` (`kubectl_manifest` + `kubernetes_secret_v1`) |
+| ClusterIssuer `letsencrypt-prod` + CF token Secret | `modules/platform` (`kubectl_manifest` + `kubernetes_secret_v1`) |
 | Cloudflare DNS (`*.od.heinle.eu.org`, `od.heinle.eu.org`) | `modules/platform` (`cloudflare` provider) |
 | Runtime CSI volume cleanup | `scripts/cleanup-runtime-storage.sh` — before-destroy hook |
 
@@ -46,9 +46,11 @@ step stays outside the IaC; only its invocation is scripted.
 ├── scripts/
 │   ├── ensure-microos-snapshot.sh   # before-apply hook: Packer-build snapshot if absent
 │   ├── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
-│   └── setup-opendesk.sh            # `mise run opendesk`: clone deployment repo + helmfile apply
+│   ├── preflight.sh                 # `mise run preflight`: read-only check before `up`
+│   ├── setup-opendesk.sh            # `mise run opendesk`: clone deployment repo + helmfile apply
+│   └── verify-opendesk.sh           # `mise run verify`: read-only check after the deployment
 ├── opendesk/
-│   └── starter-values.yaml     # helmfile values fragment: video chat + mail backend disabled
+│   └── starter-values.yaml     # helmfile values fragment: video chat + mail transport disabled
 ├── modules/
 │   ├── cluster/                # Hetzner nodes + network + Load Balancer + kubeconfig
 │   └── platform/               # haproxy-ingress + cert-manager + Cloudflare DNS
@@ -84,7 +86,7 @@ curl https://mise.run | sh
 
 cd opendesk
 mise trust          # approve this repo's .mise.toml
-mise install        # installs opentofu, terragrunt, packer, kubectl, helm, helmfile, jq
+mise install        # installs opentofu, terragrunt, packer, kubectl, helm, helmfile, yq, jq
 
 mise exec -- tofu version
 mise exec -- terragrunt --version
@@ -129,7 +131,12 @@ live centrally in [`root.hcl`](./root.hcl) — edit them there.
 mise run up
 ```
 
-That's it — the build is fully automatic. `mise run up` runs
+That's it — the build is fully automatic. `mise run up` first runs a read-only
+preflight check (`scripts/preflight.sh`, also available as `mise run
+preflight`): credentials, SSH key pair, server type availability, and whether
+running nodes still match the configuration. It stops before anything is built
+if one of them would break the run. Hetzner's per-project limits cannot be
+queried, so it only prints the vCPU cores needed. Then it runs
 `terragrunt --non-interactive --working-dir live run --all -- apply`,
 and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
 
@@ -143,7 +150,7 @@ and a Terragrunt `before_hook` on the cluster unit makes it self-contained:
    installs k3s + Hetzner CCM/CSI + cert-manager, provisions the Load
    Balancer, and writes `kubeconfig.yaml` to the repo root.
 2. **platform** (~3–5 min) — installs haproxy-ingress (LoadBalancer Service
-   bound to the LB), the `letsencrypt-dns` ClusterIssuer, and the Cloudflare
+   bound to the LB), the `letsencrypt-prod` ClusterIssuer, and the Cloudflare
    A records for `*.od.heinle.eu.org` / `od.heinle.eu.org`.
 
 Total: **~10–15 minutes** (~20–25 on the very first run, when the snapshot is
@@ -177,7 +184,7 @@ kubectl get storageclass
 kubectl get ingressclass
 # Expected: haproxy (default)
 
-kubectl -n cert-manager get clusterissuer letsencrypt-dns
+kubectl -n cert-manager get clusterissuer letsencrypt-prod
 # Expected: READY=True  (may take 30–60 s for ACME registration)
 
 kubectl -n haproxy-ingress get svc
@@ -199,22 +206,37 @@ mise run opendesk
 
 The script clones the openDesk deployment repository into
 `.opendesk-deployment/` (gitignored; updated on re-runs), points `KUBECONFIG`
-at the `kubeconfig.yaml` written by `mise run up`, and runs
-`helmfile apply -e dev -n opendesk`. Re-run it any time — helmfile converges
-the release set, which is also how values changes are rolled out. Overrides:
+at the `kubeconfig.yaml` written by `mise run up`, sets `DOMAIN` from
+`base_domain` in `root.hcl`, and runs `helmfile apply -e dev -n opendesk`.
+At the end it loads the office integration in Nextcloud and runs `mise run
+verify`, a read-only check of pods, certificate, user and portal sync, office
+and the public pages. Re-run it any time — helmfile converges the release set, which is also how
+values changes are rolled out. Overrides:
 `OPENDESK_DEPLOY_REPO` (deployment repo URL) and `OPENDESK_DEPLOY_REF`
-(tag/branch to deploy, default: default branch).
+(tag/branch to deploy, default: the release pinned in the script).
 
-**Starter profile — video chat and mail backend omitted.** The script injects
+**Starter profile — video chat, mail transport and virus scanning omitted.** The
+script injects
 [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml) via helmfile's
 `--state-values-file` flag, which disables Jitsi (video conferencing),
-Dovecot + Postfix (mail backend) and ClamAV (mail attachment scanning)
-without modifying any file inside the clone. Open-Xchange stays enabled so
-calendar and address book keep working — only its webmail tile is
-non-functional, and no notification/password-reset emails are sent. All
+Postfix (sending and receiving mail) and ClamAV (virus scanning)
+without modifying any file inside the clone. Without ClamAV, files uploaded to
+Nextcloud are not checked for malware; the profile also empties
+`antivirus.icap.host` so that Nextcloud and Open-Xchange do not contact the
+missing scanner. Calls in Element are off too (`service.type.matrixRTC:
+ClusterIP`, `replicas.matrixRTCSfu: 0`): they would need a second, billed Load Balancer with UDP, which
+Hetzner's do not support. The profile also requests a single wildcard certificate
+(`certificate.wildcard: true`; openDesk's default lists every subdomain
+instead). Open-Xchange stays enabled for calendar and address book. It needs
+Dovecot to start at all, so Dovecot stays enabled too, but without Postfix no
+mail is sent or received, including notification and password-reset emails. All
 `apps.<name>.enabled` toggles and their defaults are listed in the deployment
 repo's `helmfile/environments/default/opendesk_main.yaml.gotmpl` — cross-check
 the keys against your checked-out version.
+
+No other overrides are needed: openDesk's defaults for the ingress class
+(`haproxy`), the storage class (cluster default, here `hcloud-volumes`) and the
+certificate issuer (`letsencrypt-prod`) already match this cluster.
 
 Manual equivalent, if you prefer doing it by hand:
 
@@ -222,6 +244,10 @@ Manual equivalent, if you prefer doing it by hand:
 git clone https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git
 cd opendesk
 
+# Base domain for all service subdomains (default: opendesk.internal).
+export DOMAIN=od.heinle.eu.org
+# Seeds ALL openDesk secrets; no default. Keep it: the same seed reproduces
+# the same secrets.
 export MASTER_PASSWORD="<choose-a-strong-password>"
 export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
 
@@ -261,7 +287,7 @@ cert-manager runs the Let's Encrypt DNS-01 challenge in the background. Confirm
 it completed before trusting any service:
 
 ```bash
-kubectl -n cert-manager get clusterissuer letsencrypt-dns
+kubectl -n cert-manager get clusterissuer letsencrypt-prod
 # READY=True required
 
 kubectl -n opendesk get certificate
@@ -299,18 +325,22 @@ skipped**: Postfix is disabled, so there is nothing to point at a smarthost.
 Password-reset emails, OpenProject notifications, and calendar invites are
 simply not sent.
 
-To add mail later: re-enable `dovecot`, `postfix` and `clamav` in your
-helmfile environment values, then configure the smarthost. Edit
-`helmfile/environments/default/functional.yaml.gotmpl` in your openDesk repo:
+To add mail later: re-enable `postfix` in
+`opendesk/starter-values.yaml`, and remove both the `clamavSimple` toggle and
+the `antivirus` block to turn virus scanning back on (Postfix expects the ClamAV
+milter by default). Then add the smarthost to the same file (keys: openDesk's
+`helmfile/environments/default/smtp.yaml.gotmpl`):
 
 ```yaml
 smtp:
   host: "your-smarthost.example.com"
+  port: 587
   username: "user"
-  password: "secret"
 ```
 
-Then reapply: `helmfile apply -e dev -n opendesk`.
+The password comes from the environment, not from the values file. Set
+`SMTP_PASSWORD` in `.mise.local.toml` (or export it), then reapply with
+`mise run opendesk`.
 
 ### 5.6 Configure a TURN server for video calls — not applicable to the starter profile
 
@@ -321,20 +351,23 @@ server.
 If you re-enable Jitsi later: Element (chat) and Jitsi (video) both require a
 TURN/STUN server to establish peer-to-peer connections through NAT. Without
 it, video calls fail for most users. This is the single most common reason
-calls don't work on a fresh install. Add TURN details to your helmfile
-functional values:
+calls don't work on a fresh install. Add the TURN server to
+`opendesk/starter-values.yaml` (keys: openDesk's
+`helmfile/environments/default/turn.yaml.gotmpl`):
 
 ```yaml
-functional:
-  element:
-    turnServer:
-      host: "turn.your-domain.example.com"
-      port: 3478
-      secret: "your-turn-secret"
+turn:
+  transport: "udp"
+  server:
+    host: "turn.your-domain.example.com"
+    port: "3478"
 ```
 
+The shared secret comes from `TURN_CREDENTIALS` in the environment
+(`.mise.local.toml` or export).
+
 You can run [coturn](https://github.com/coturn/coturn) on any small VM, or use
-a hosted TURN service, then reapply helmfile.
+a hosted TURN service, then reapply with `mise run opendesk`.
 
 ### 5.7 Verify core functionality (smoke test)
 
@@ -353,8 +386,8 @@ Then run through this checklist before declaring the environment ready:
 - [ ] OpenProject: create a project and a task
 - [ ] Open-Xchange: create a calendar event and an address-book contact
 
-With the starter profile, expected gaps (not failures): the webmail tile is
-non-functional (no mail backend), no Jitsi tile / no video calls in Element,
+With the starter profile, expected gaps (not failures): webmail opens
+but sends and receives nothing (no Postfix), no Jitsi tile / no video calls in Element,
 and no notification or password-reset emails are delivered. If you re-enable
 those components later, also verify: Jitsi meeting start (audio/video only
 reliable once TURN is configured, 5.6) and password-reset email delivery
@@ -430,8 +463,10 @@ Manual equivalent, if you prefer doing it by hand:
 |---|---|
 | mise | Provisions the pinned toolchain (`mise install`) |
 | OpenTofu ≥ 1.10.1 | Installed by mise; driven by Terragrunt (`terraform_binary = "tofu"`) |
-| Terragrunt ~ 1.1 | Installed by mise; orchestrates the units + lifecycle hooks |
+| Terragrunt ~ 1.2 | Installed by mise; orchestrates the units + lifecycle hooks |
 | Packer + jq | Installed by mise; used by the automatic snapshot build / cleanup scripts |
+| Helm 3.20.0, Helmfile 1.3.2, yq 4.52.4 | Installed by mise; same versions as openDesk's release CI. openDesk requires Helm ≥ 3.17.3 and < 4 (not 3.18.0 or 3.20.1), Helmfile ≥ 1.0.0, yq ≥ 4.52.4 |
+| helm-diff ≥ 3.11.0 | Helm plugin; `mise run opendesk` installs v3.15.0 if it is missing |
 | Hetzner Cloud account | **Dedicated project** recommended; API token with Read & Write scope |
 | Cloudflare account | Zone `heinle.eu.org` managed in Cloudflare |
 | Cloudflare API token | Scope: `Zone.DNS:Edit` on `heinle.eu.org` only |
@@ -445,17 +480,18 @@ The cluster uses a split control-plane / worker topology:
 | Role | Default type | vCPU | RAM | Count |
 |---|---|---|---|---|
 | Control-plane | `cx23` | 2 | 4 GB | 1 |
-| Agent (worker) | `cx43` | 8 | 16 GB | 3 (default) |
+| Agent (worker) | `cpx42` | 8 | 16 GB | 3 (default) |
 | **Total worker capacity** | | **24** | **48 GB** | |
 
-The openDesk evaluation minimum is 12 vCPU / 32 GB. Three `cx43` agents
+The openDesk evaluation minimum is 12 vCPU / 32 GB. Three `cpx42` agents
 provide 24 vCPU / 48 GB — roughly 2× the minimum, with comfortable headroom for
 all 35+ openDesk services. The control-plane node runs only k3s system
 components and does not contribute to workload capacity.
 
 Adjust `agent_count` or `agent_type` in [`root.hcl`](./root.hcl) if
 you need more or less capacity. Hetzner's shared-x86 line for reference:
-`cx23` = 2 vCPU / 4 GB, `cx33` = 4 / 8, `cx43` = 8 / 16, `cx53` = 16 / 32.
+`cx23` = 2 vCPU / 4 GB, `cx33` = 4 / 8, `cx43` = 8 / 16, `cx53` = 16 / 32,
+`cpx42` (AMD) = 8 / 16. `cx43` is cheaper but often sold out.
 **Keep total agent RAM at 32 GB or more** — e.g. 2 × `cx43` (16 vCPU / 32 GB)
 is the cheapest configuration that still meets the minimum; 3 × `cx33` (24 GB)
 does NOT.
@@ -484,7 +520,7 @@ as environment variables automatically.
 | `ssh_private_key_path` | env (optional) | `~/.ssh/id_ed25519` | SSH private key for cloud-init bootstrap |
 | `cluster_name` | root.hcl | `opendesk-eval` | Prefix for Hetzner resource names |
 | `control_plane_type` | root.hcl | `cx23` | Control-plane server type (x86 only) |
-| `agent_type` | root.hcl | `cx43` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
+| `agent_type` | root.hcl | `cpx42` | Worker server type (x86 only, ≥ 32 GB total agent RAM) |
 | `agent_count` | root.hcl | `3` | Number of worker nodes |
 | `lb_type` | root.hcl | `lb11` | Hetzner Load Balancer type for ingress |
 | `location` | root.hcl | `nbg1` | Hetzner datacenter (Nuremberg) |
@@ -587,7 +623,7 @@ monolithic module — that would add indirection without benefit.
 ### Why mise for tooling?
 
 Pinning the whole toolchain — OpenTofu, Terragrunt, Packer, kubectl, helm,
-helmfile and jq — in `.mise.toml` gives every contributor and CI runner
+helmfile, yq and jq — in `.mise.toml` gives every contributor and CI runner
 byte-identical tool versions with a single `mise install`, instead of "works on
 my machine" version drift. The same file also defines the `up` / `down` /
 `down-full` lifecycle tasks (`mise run …`).
