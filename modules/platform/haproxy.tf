@@ -1,6 +1,6 @@
 # ═════════════════════════════════════════════════════════════════════════════
 # haproxy-ingress  (community controller — jcmoraisjr)
-# Chart: https://haproxy-ingress.github.io/charts  v0.16.1
+# Chart: https://haproxy-ingress.github.io/charts  v0.16.4
 #
 # openDesk's documentation recommends haproxy-ingress as the ingress
 # controller. Two global tuning parameters MUST be set or certain openDesk
@@ -32,7 +32,7 @@ resource "helm_release" "haproxy_ingress" {
   name             = "haproxy-ingress"
   repository       = "https://haproxy-ingress.github.io/charts"
   chart            = "haproxy-ingress"
-  version          = "0.16.1"
+  version          = "0.16.4"
   namespace        = "haproxy-ingress"
   create_namespace = true
 
