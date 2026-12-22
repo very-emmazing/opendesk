@@ -96,6 +96,15 @@ if [[ "${found_any}" == "false" ]]; then
   echo "  none found."
 fi
 
+# Fail if anything is left: these volumes keep costing money, and `down` must
+# not report success while they exist.
+left="$(api "https://api.hetzner.cloud/v1/volumes?per_page=50" \
+  | jq -r '[.volumes[] | select(.name | startswith("pvc-")) | .id] | join(" ")')"
+if [[ -n "${left}" ]]; then
+  echo "ERROR: CSI volumes still exist: ${left} — re-run this script." >&2
+  exit 1
+fi
+
 # ── 3. Optional: delete the MicroOS snapshot(s) ───────────────────────────────
 if [[ "${WITH_SNAPSHOT}" == "true" ]]; then
   echo "Deleting MicroOS snapshot(s) (label microos-snapshot=yes)..."
