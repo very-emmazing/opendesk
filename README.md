@@ -212,7 +212,7 @@ at the `kubeconfig.yaml` written by `mise run up`, sets `DOMAIN` from
 Re-run it any time — helmfile converges the release set, which is also how
 values changes are rolled out. Overrides:
 `OPENDESK_DEPLOY_REPO` (deployment repo URL) and `OPENDESK_DEPLOY_REF`
-(tag/branch to deploy, default: default branch).
+(tag/branch to deploy, default: the release pinned in the script).
 
 **Starter profile — video chat, mail transport and virus scanning omitted.** The
 script injects

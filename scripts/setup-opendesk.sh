@@ -20,14 +20,16 @@
 # Overrides:
 #   OPENDESK_DEPLOY_REPO  deployment repo URL
 #                         (default: canonical openCode GitLab repo)
-#   OPENDESK_DEPLOY_REF   tag/branch to deploy (default: default branch)
+#   OPENDESK_DEPLOY_REF   tag/branch to deploy (default: the release pinned below)
 # ═════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 DEPLOY_REPO="${OPENDESK_DEPLOY_REPO:-https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git}"
-DEPLOY_REF="${OPENDESK_DEPLOY_REF:-}"
+# Pinned release, tested with opendesk/starter-values.yaml. Bump deliberately:
+# read the upstream docs/migrations-*.md first, then run `mise run opendesk`.
+DEPLOY_REF="${OPENDESK_DEPLOY_REF:-v1.21.4}"
 CLONE_DIR="${REPO_ROOT}/.opendesk-deployment"
 STARTER_VALUES="${REPO_ROOT}/opendesk/starter-values.yaml"
 
