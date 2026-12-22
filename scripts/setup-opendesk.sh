@@ -45,6 +45,16 @@ if [[ -z "${MASTER_PASSWORD:-}" ]]; then
   exit 1
 fi
 
+# DOMAIN drives openDesk's global.domain and every service subdomain. Take it
+# from root.hcl so it always matches the DNS records the platform unit created;
+# unset, openDesk silently falls back to "opendesk.internal".
+DOMAIN="$(sed -n 's/^[[:space:]]*base_domain[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${REPO_ROOT}/root.hcl" | head -n1)"
+if [[ -z "${DOMAIN}" ]]; then
+  echo "ERROR: could not read base_domain from ${REPO_ROOT}/root.hcl." >&2
+  exit 1
+fi
+export DOMAIN
+
 for tool in git helmfile kubectl; do
   if ! command -v "${tool}" >/dev/null; then
     echo "ERROR: ${tool} not found on PATH — run \`mise install\`." >&2
@@ -81,6 +91,7 @@ echo "Deploying revision: $(git -C "${CLONE_DIR}" describe --tags --always)"
 # (helmfile/environments/default/opendesk_main.yaml.gotmpl in the clone), which
 # is where apps.<name>.enabled toggles live.
 echo "Applying openDesk Helmfile (environment: dev, namespace: opendesk) ..."
+echo "Domain: ${DOMAIN}"
 echo "Starter profile: ${STARTER_VALUES} (video chat + mail backend disabled)"
 (
   cd "${CLONE_DIR}"
@@ -88,13 +99,10 @@ echo "Starter profile: ${STARTER_VALUES} (video chat + mail backend disabled)"
 )
 
 # ── Next steps ────────────────────────────────────────────────────────────────
-base_domain="$(sed -n 's/^\s*base_domain\s*=\s*"\([^"]*\)".*/\1/p' "${REPO_ROOT}/root.hcl" | head -n1)"
-base_domain="${base_domain:-od.heinle.eu.org}"
-
 cat <<EOF
 
 openDesk deployed. Next steps (README Step 5):
-  Portal:          https://portal.${base_domain}
+  Portal:          https://portal.${DOMAIN}
   Admin password:  kubectl -n opendesk get secret ums-nubus-credentials \\
                      -o jsonpath='{.data.administrator_password}' | base64 -d
   Pod status:      kubectl -n opendesk get pods

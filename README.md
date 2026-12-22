@@ -199,9 +199,10 @@ mise run opendesk
 
 The script clones the openDesk deployment repository into
 `.opendesk-deployment/` (gitignored; updated on re-runs), points `KUBECONFIG`
-at the `kubeconfig.yaml` written by `mise run up`, and runs
-`helmfile apply -e dev -n opendesk`. Re-run it any time — helmfile converges
-the release set, which is also how values changes are rolled out. Overrides:
+at the `kubeconfig.yaml` written by `mise run up`, sets `DOMAIN` from
+`base_domain` in `root.hcl`, and runs `helmfile apply -e dev -n opendesk`.
+Re-run it any time — helmfile converges the release set, which is also how
+values changes are rolled out. Overrides:
 `OPENDESK_DEPLOY_REPO` (deployment repo URL) and `OPENDESK_DEPLOY_REF`
 (tag/branch to deploy, default: default branch).
 
@@ -209,12 +210,18 @@ the release set, which is also how values changes are rolled out. Overrides:
 [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml) via helmfile's
 `--state-values-file` flag, which disables Jitsi (video conferencing),
 Dovecot + Postfix (mail backend) and ClamAV (mail attachment scanning)
-without modifying any file inside the clone. Open-Xchange stays enabled so
-calendar and address book keep working — only its webmail tile is
+without modifying any file inside the clone. It also requests a single wildcard
+certificate (`certificate.wildcard: true`; openDesk's default lists every
+subdomain instead). Open-Xchange stays enabled so calendar and address book
+keep working — only its webmail tile is
 non-functional, and no notification/password-reset emails are sent. All
 `apps.<name>.enabled` toggles and their defaults are listed in the deployment
 repo's `helmfile/environments/default/opendesk_main.yaml.gotmpl` — cross-check
 the keys against your checked-out version.
+
+No other overrides are needed: openDesk's defaults for the ingress class
+(`haproxy`), the storage class (cluster default, here `hcloud-volumes`) and the
+certificate issuer (`letsencrypt-prod`) already match this cluster.
 
 Manual equivalent, if you prefer doing it by hand:
 
@@ -222,6 +229,10 @@ Manual equivalent, if you prefer doing it by hand:
 git clone https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk.git
 cd opendesk
 
+# Base domain for all service subdomains (default: opendesk.internal).
+export DOMAIN=od.heinle.eu.org
+# Seeds ALL openDesk secrets; no default. Keep it: the same seed reproduces
+# the same secrets.
 export MASTER_PASSWORD="<choose-a-strong-password>"
 export KUBECONFIG="/path/to/opendesk/kubeconfig.yaml"
 

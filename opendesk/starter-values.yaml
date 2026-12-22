@@ -7,18 +7,28 @@
 #
 # How to use (README Step 4):
 #   1. Clone the openDesk deployment repository.
-#   2. Merge the `apps:` block below into its
+#   2. Merge the blocks below into its
 #      `helmfile/environments/dev/values.yaml.gotmpl`
 #      (customise the dev environment — never edit
 #      `helmfile/environments/default/` or your checkout stops tracking
 #      upstream cleanly).
-#   3. Deploy as usual: `helmfile apply -e dev -n opendesk`.
+#   3. Export DOMAIN and MASTER_PASSWORD, then deploy as usual:
+#      `helmfile apply -e dev -n opendesk`.
 #
 # Before applying, cross-check the app keys against
 # `helmfile/environments/default/opendesk_main.yaml.gotmpl` in the
 # deployment-repo version you checked out — that file is the authoritative
 # list of `apps.<name>.enabled` toggles and may change between releases.
 # ═════════════════════════════════════════════════════════════════════════════
+
+# ── TLS: one wildcard certificate ──────────────────────────────────────────
+# openDesk's default is a certificate listing every service subdomain. Our
+# ClusterIssuer solves DNS-01 (Cloudflare), so a single *.<domain> certificate
+# works and adding a service never needs a new certificate. The issuer name
+# (letsencrypt-prod), the ingress class (haproxy) and the default StorageClass
+# already match openDesk's defaults and need no override.
+certificate:
+  wildcard: true
 
 apps:
   # ── Video chat: omitted ──────────────────────────────────────────────────
