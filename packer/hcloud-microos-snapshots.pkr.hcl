@@ -10,7 +10,7 @@
 packer {
   required_plugins {
     hcloud = {
-      version = ">= 1.0.5"
+      version = ">= 1.9.0, < 2.0.0"
       source  = "github.com/hetznercloud/hcloud"
     }
   }
@@ -73,10 +73,86 @@ locals {
   # Add local variables for inline shell commands
   download_image = "wget --timeout=5 --waitretry=5 --tries=5 --retry-connrefused --inet4-only "
 
+  # Ported from kube-hetzner v3.4.0's packer-template.
+  # The rolling appliance currently ships cloud-init 25.1.3 with dhcpcd 10.5.2.
+  # On Hetzner, dhcpcd obtains a lease but does not return from cloud-init's
+  # ephemeral metadata-network command. Select cloud-init's bundled BusyBox
+  # udhcpc client before the first boot so metadata discovery can complete.
+  prepare_microos_first_boot = <<-EOT
+    sync
+    blockdev --rereadpt /dev/sda || true
+    partprobe /dev/sda || true
+    partx -u /dev/sda || true
+    udevadm trigger --subsystem-match=block
+    udevadm settle
+
+    root_device=""
+    for attempt in $(seq 1 30); do
+      root_device="$(blkid -L ROOT 2>/dev/null || true)"
+      case "$root_device" in
+        /dev/sda*) break ;;
+        *) root_device="" ;;
+      esac
+      partprobe /dev/sda || true
+      partx -u /dev/sda || true
+      udevadm settle
+      sleep 1
+    done
+    [ -b "$root_device" ] \
+      || { echo "ERROR: written MicroOS image is missing the ROOT block device" >&2; exit 1; }
+    [ "$(blkid -s TYPE -o value "$root_device")" = "btrfs" ] \
+      || { echo "ERROR: written MicroOS ROOT filesystem is not Btrfs" >&2; exit 1; }
+
+    mount_dir="$(mktemp -d)"
+    root_mounted=0
+    local_mounted=0
+    cleanup_first_boot_mounts() {
+      set +e
+      [ "$local_mounted" -eq 0 ] || umount "$mount_dir/usr/local"
+      [ "$root_mounted" -eq 0 ] || umount "$mount_dir"
+      rmdir "$mount_dir"
+    }
+    trap cleanup_first_boot_mounts EXIT HUP INT TERM
+
+    mount "$root_device" "$mount_dir"
+    root_mounted=1
+    [ -d "$mount_dir/etc/cloud/cloud.cfg.d" ] \
+      || { echo "ERROR: written MicroOS image is missing cloud-init configuration" >&2; exit 1; }
+    [ -x "$mount_dir/usr/bin/busybox" ] \
+      || { echo "ERROR: written MicroOS image is missing BusyBox" >&2; exit 1; }
+    chroot "$mount_dir" /usr/bin/busybox --list | grep -Fxq udhcpc \
+      || { echo "ERROR: written MicroOS BusyBox is missing the udhcpc applet" >&2; exit 1; }
+
+    mount -o subvol=@/usr/local "$root_device" "$mount_dir/usr/local"
+    local_mounted=1
+    install -d -m 0755 "$mount_dir/usr/local/sbin"
+    ln -snf /usr/bin/busybox "$mount_dir/usr/local/sbin/udhcpc"
+    printf '%s\n' \
+      'system_info:' \
+      '  network:' \
+      '    dhcp_client_priority: [udhcpc]' \
+      > "$mount_dir/etc/cloud/cloud.cfg.d/10-kube-hetzner-dhcp-client.cfg"
+    chmod 0644 "$mount_dir/etc/cloud/cloud.cfg.d/10-kube-hetzner-dhcp-client.cfg"
+    [ "$(readlink "$mount_dir/usr/local/sbin/udhcpc")" = "/usr/bin/busybox" ] \
+      || { echo "ERROR: failed to expose the verified udhcpc applet" >&2; exit 1; }
+    grep -Fxq '    dhcp_client_priority: [udhcpc]' \
+      "$mount_dir/etc/cloud/cloud.cfg.d/10-kube-hetzner-dhcp-client.cfg" \
+      || { echo "ERROR: failed to configure cloud-init's udhcpc priority" >&2; exit 1; }
+
+    sync
+    umount "$mount_dir/usr/local"
+    local_mounted=0
+    umount "$mount_dir"
+    root_mounted=0
+    rmdir "$mount_dir"
+    trap - EXIT HUP INT TERM
+  EOT
+
   write_image = <<-EOT
     set -ex
     echo 'MicroOS image loaded, writing to disk... '
     qemu-img convert -p -f qcow2 -O host_device $(ls -a | grep -ie '^opensuse.*microos.*qcow2$') /dev/sda
+    ${local.prepare_microos_first_boot}
     echo 'done. Rebooting...'
     sleep 1 && udevadm settle && reboot
   EOT
@@ -115,6 +191,9 @@ locals {
     touch /etc/NetworkManager/NetworkManager.conf
     echo "Setting timezone to '${var.timezone}'..."
     timedatectl set-timezone '${var.timezone}'
+    # /root is a persistent subvolume: drop the Packer bootstrap keys so servers
+    # created from this snapshot do not inherit them (as upstream does).
+    rm -f /root/.ssh/authorized_keys
     sleep 1 && udevadm settle
   EOT
 }
