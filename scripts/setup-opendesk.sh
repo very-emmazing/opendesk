@@ -5,7 +5,7 @@
 # Automates README Step 4: clones (or updates) the openDesk deployment
 # repository into .opendesk-deployment/ and runs its Helmfile against the
 # cluster built by `mise run up`. The starter profile in
-# opendesk/starter-values.yaml (video chat and mail backend disabled) is
+# opendesk/starter-values.yaml (video chat and mail transport disabled) is
 # injected via helmfile's --state-values-file flag, so no file inside the
 # upstream clone is ever modified — the clone stays pristine and updatable.
 #
@@ -116,7 +116,7 @@ echo "Deploying revision: $(git -C "${CLONE_DIR}" describe --tags --always)"
 # is where apps.<name>.enabled toggles live.
 echo "Applying openDesk Helmfile (environment: dev, namespace: opendesk) ..."
 echo "Domain: ${DOMAIN}"
-echo "Starter profile: ${STARTER_VALUES} (video chat + mail backend disabled)"
+echo "Starter profile: ${STARTER_VALUES} (video chat + mail transport disabled)"
 (
   cd "${CLONE_DIR}"
   helmfile --state-values-file "${STARTER_VALUES}" apply -e dev -n opendesk

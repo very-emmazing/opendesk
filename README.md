@@ -48,7 +48,7 @@ step stays outside the IaC; only its invocation is scripted.
 │   ├── cleanup-runtime-storage.sh   # before-destroy hook: delete PVCs + sweep CSI volumes
 │   └── setup-opendesk.sh            # `mise run opendesk`: clone deployment repo + helmfile apply
 ├── opendesk/
-│   └── starter-values.yaml     # helmfile values fragment: video chat + mail backend disabled
+│   └── starter-values.yaml     # helmfile values fragment: video chat + mail transport disabled
 ├── modules/
 │   ├── cluster/                # Hetzner nodes + network + Load Balancer + kubeconfig
 │   └── platform/               # haproxy-ingress + cert-manager + Cloudflare DNS
@@ -214,11 +214,11 @@ values changes are rolled out. Overrides:
 `OPENDESK_DEPLOY_REPO` (deployment repo URL) and `OPENDESK_DEPLOY_REF`
 (tag/branch to deploy, default: default branch).
 
-**Starter profile — video chat, mail backend and virus scanning omitted.** The
+**Starter profile — video chat, mail transport and virus scanning omitted.** The
 script injects
 [`opendesk/starter-values.yaml`](./opendesk/starter-values.yaml) via helmfile's
 `--state-values-file` flag, which disables Jitsi (video conferencing),
-Dovecot + Postfix (mail backend) and ClamAV (virus scanning)
+Postfix (sending and receiving mail) and ClamAV (virus scanning)
 without modifying any file inside the clone. Without ClamAV, files uploaded to
 Nextcloud are not checked for malware; the profile also empties
 `antivirus.icap.host` so that Nextcloud and Open-Xchange do not contact the
@@ -226,9 +226,9 @@ missing scanner. Calls in Element are off too (`service.type.matrixRTC:
 ClusterIP`, `replicas.matrixRTCSfu: 0`): they would need a second, billed Load Balancer with UDP, which
 Hetzner's do not support. The profile also requests a single wildcard certificate
 (`certificate.wildcard: true`; openDesk's default lists every subdomain
-instead). Open-Xchange stays enabled so calendar and address book keep
-working — only its webmail tile is
-non-functional, and no notification/password-reset emails are sent. All
+instead). Open-Xchange stays enabled for calendar and address book. It needs
+Dovecot to start at all, so Dovecot stays enabled too, but without Postfix no
+mail is sent or received, including notification and password-reset emails. All
 `apps.<name>.enabled` toggles and their defaults are listed in the deployment
 repo's `helmfile/environments/default/opendesk_main.yaml.gotmpl` — cross-check
 the keys against your checked-out version.
@@ -324,7 +324,7 @@ skipped**: Postfix is disabled, so there is nothing to point at a smarthost.
 Password-reset emails, OpenProject notifications, and calendar invites are
 simply not sent.
 
-To add mail later: re-enable `dovecot` and `postfix` in
+To add mail later: re-enable `postfix` in
 `opendesk/starter-values.yaml`, and remove both the `clamavSimple` toggle and
 the `antivirus` block to turn virus scanning back on (Postfix expects the ClamAV
 milter by default). Then add the smarthost to the same file (keys: openDesk's
@@ -385,8 +385,8 @@ Then run through this checklist before declaring the environment ready:
 - [ ] OpenProject: create a project and a task
 - [ ] Open-Xchange: create a calendar event and an address-book contact
 
-With the starter profile, expected gaps (not failures): the webmail tile is
-non-functional (no mail backend), no Jitsi tile / no video calls in Element,
+With the starter profile, expected gaps (not failures): webmail opens
+but sends and receives nothing (no Postfix), no Jitsi tile / no video calls in Element,
 and no notification or password-reset emails are delivered. If you re-enable
 those components later, also verify: Jitsi meeting start (audio/video only
 reliable once TURN is configured, 5.6) and password-reset email delivery

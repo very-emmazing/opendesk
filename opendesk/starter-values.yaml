@@ -1,5 +1,5 @@
 # ═════════════════════════════════════════════════════════════════════════════
-# openDesk starter values — video chat, mail backend and ClamAV omitted
+# openDesk starter values — video chat, mail transport and ClamAV omitted
 #
 # This is a Helmfile environment values fragment for the openDesk deployment
 # repository (https://gitlab.opencode.de/bmi/opendesk/deployment/opendesk).
@@ -38,16 +38,15 @@ apps:
   jitsi:
     enabled: false
 
-  # ── Mail backend: omitted ────────────────────────────────────────────────
-  # Open-Xchange App Suite stays ENABLED so calendar and address book keep
-  # working. Its webmail module has no IMAP/SMTP backend behind it, so the
-  # mail tile is non-functional, and no notification or password-reset
-  # emails are sent (OpenProject, Nextcloud, Nubus self-service).
-  # To add mail later: re-enable dovecot and postfix, turn virus scanning
-  # back on (see below), configure an SMTP smarthost (README 5.5), and
-  # reapply helmfile.
-  dovecot:
-    enabled: false
+  # ── Mail transport: omitted ──────────────────────────────────────────────
+  # Without Postfix no mail is sent or received: the mail tile only shows
+  # empty mailboxes, and no notification or password-reset emails go out
+  # (OpenProject, Nextcloud, Nubus self-service).
+  # Dovecot (mailbox storage) must stay ENABLED: Open-Xchange loads its mail
+  # settings from it at startup, and without it the whole UI fails, calendar
+  # and address book included.
+  # To add mail later: re-enable postfix, turn virus scanning back on (see
+  # below), configure an SMTP smarthost (README 5.5), and reapply helmfile.
   postfix:
     enabled: false
 
